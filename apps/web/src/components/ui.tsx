@@ -6,6 +6,7 @@ import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
 } from 'react';
 import { X } from 'lucide-react';
 
@@ -45,6 +46,21 @@ export function Field({
         {...props}
       />
       {hint && <span className="mt-1 block text-sm text-ink-soft">{hint}</span>}
+    </label>
+  );
+}
+
+export function SelectField({
+  label,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-semibold">{label}</span>
+      <select
+        className="mt-1 block min-h-11 w-full rounded-lg border border-control bg-paper px-3 text-base"
+        {...props}
+      />
     </label>
   );
 }

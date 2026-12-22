@@ -1,7 +1,8 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Loading, Notice, PageTitle } from '@/components/ui';
+import { SHIFTS } from '@gilir/scheduler';
+import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
 import { addDays, formatShortDate, todayWib } from '@/lib/dates';
 import { unavailableOn, type Student } from '@/services/api';
 import {
@@ -13,6 +14,7 @@ import {
 } from '@/services/queries';
 import { HISTORY_DAYS, UPCOMING_DAYS } from '@/features/schedule/useScheduleData';
 import { BulkAddDialog } from './BulkAddDialog';
+import { matchesDuty, NO_FILTER, turnOf, type DutyFilter } from './dutyFilter';
 import { pastDuties } from './pastDuties';
 import { StudentDialog } from './StudentDialog';
 
@@ -24,12 +26,20 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'alumni', label: 'Sudah keluar' },
 ];
 
+const TURNS: { value: DutyFilter['turn']; label: string }[] = [
+  { value: 'all', label: 'Semua' },
+  { value: 'upcoming', label: 'Akan jaga' },
+  { value: 'done', label: 'Sudah jaga' },
+  { value: 'never', label: 'Belum pernah jaga' },
+];
+
 export function StudentsPage() {
   const students = useStudents();
   const stats = useStats();
   const periods = useUnavailabilities();
   const [filter, setFilter] = useState<Filter>('active');
   const [query, setQuery] = useState('');
+  const [duty, setDuty] = useState<DutyFilter>(NO_FILTER);
   const [editing, setEditing] = useState<Student | null>(null);
   const [params, setParams] = useSearchParams();
   const adding = params.has('tambah');
@@ -72,10 +82,19 @@ export function StudentsPage() {
   const counts = Object.fromEntries(
     FILTERS.map((f) => [f.value, rows.filter((r) => r.group === f.value).length]),
   );
+  const name = query.trim().toLowerCase();
   const visible = rows.filter(
     (r) =>
-      r.group === filter && r.student.nickname.toLowerCase().includes(query.trim().toLowerCase()),
+      r.group === filter &&
+      r.student.nickname.toLowerCase().includes(name) &&
+      matchesDuty(r, duty, today),
   );
+  const dutyFiltered = duty.turn !== 'all' || duty.shift !== 'all';
+  const narrowed = dutyFiltered || name !== '';
+  const clearFilters = () => {
+    setQuery('');
+    setDuty(NO_FILTER);
+  };
 
   return (
     <>
@@ -116,15 +135,57 @@ export function StudentsPage() {
         className="mt-4 block min-h-11 w-full rounded-lg border border-control bg-paper px-3 text-base"
       />
 
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <SelectField
+          label="Giliran"
+          value={duty.turn}
+          onChange={(e) => setDuty({ ...duty, turn: e.target.value as DutyFilter['turn'] })}
+        >
+          {TURNS.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Shift"
+          value={duty.shift}
+          onChange={(e) =>
+            setDuty({ ...duty, shift: SHIFTS.find((s) => String(s) === e.target.value) ?? 'all' })
+          }
+        >
+          <option value="all">Semua</option>
+          {SHIFTS.map((s) => (
+            <option key={s} value={s}>
+              Shift {s}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+
+      {/* Wadahnya selalu ada supaya pembaca layar mengumumkan perubahan jumlah. */}
+      <div className={`flex items-center justify-between gap-3 ${narrowed ? 'mt-2' : ''}`}>
+        <p role="status" className="text-sm text-ink-soft">
+          {narrowed && `Menampilkan ${visible.length} dari ${counts[filter]} santri`}
+        </p>
+        {narrowed && (
+          <Button variant="quiet" onClick={clearFilters} className="-mr-4 shrink-0">
+            Hapus filter
+          </Button>
+        )}
+      </div>
+
       {visible.length === 0 ? (
         <p className="py-10 text-center text-ink-soft">
-          {query
-            ? `Tidak ada santri bernama "${query.trim()}".`
-            : filter === 'away'
-              ? 'Semua santri bisa jaga malam ini.'
-              : filter === 'alumni'
-                ? 'Belum ada santri yang keluar.'
-                : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
+          {dutyFiltered
+            ? 'Tidak ada santri yang cocok dengan filter ini.'
+            : name
+              ? `Tidak ada santri bernama "${query.trim()}".`
+              : filter === 'away'
+                ? 'Semua santri bisa jaga malam ini.'
+                : filter === 'alumni'
+                  ? 'Belum ada santri yang keluar.'
+                  : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
         </p>
       ) : (
         <ul className="mt-2 lg:columns-2 lg:gap-x-10">
@@ -141,7 +202,7 @@ export function StudentsPage() {
                     {r.away
                       ? r.away
                       : r.lastDate
-                        ? r.lastDate >= today
+                        ? turnOf(r, today) === 'upcoming'
                           ? `Akan jaga ${formatShortDate(r.lastDate)} di Shift ${r.lastShift}, giliran ke-${r.total}`
                           : `Sudah jaga ${r.total} kali, terakhir ${formatShortDate(r.lastDate)} di Shift ${r.lastShift}`
                         : 'Belum pernah jaga'}

@@ -32,16 +32,28 @@ Kedua workflow ada di [`ops/`](../../ops/README.md) dan dipasang di repositori *
 | Secret | Untuk |
 |---|---|
 | `SUPABASE_DB_URL` | Backup. Tombol **Connect** di dashboard → **Session pooler** (GitHub Actions tidak mendukung koneksi langsung yang memakai IPv6) |
-| `BACKUP_AGE_PUBLIC_KEY` | Enkripsi backup. Buat dengan `age-keygen`; **kunci privat disimpan offline oleh 2 admin** |
+| `BACKUP_AGE_PUBLIC_KEY` | Enkripsi backup. Buat dengan `age-keygen -pq=false -o kunci-privat.txt` (jenis klasik, karena `age` di GitHub Actions belum mengenal kunci `age1pq…`); **kunci privat disimpan offline oleh 2 admin** |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Anti-pause |
 
 ## 3. Restore backup (uji tiap 3 bulan)
 
-```powershell
-age -d -i kunci-privat.txt gilir-<stamp>.tar.gz.age | tar xzf -
-psql "<db-url-tujuan>" -f schema.sql
-psql "<db-url-tujuan>" -f data.sql
-```
+Pulihkan ke proyek **kosong**, jangan menimpa yang sedang dipakai.
+
+1. Buka backup:
+   ```powershell
+   age -d -i kunci-privat.txt -o backup.tar.gz gilir-<stamp>.tar.gz.age
+   tar -xzf backup.tar.gz
+   ```
+2. Pasang struktur dari migrasi, bukan dari `schema.sql`, supaya jadwal retensi (pg_cron) ikut terpasang:
+   ```powershell
+   supabase link --project-ref <ref-baru>
+   supabase db push
+   ```
+3. Muat data dalam satu transaksi. Tabel `shift_definitions` dikosongkan dulu karena sudah diisi migrasi:
+   ```powershell
+   psql "<db-url-tujuan>" -1 -v ON_ERROR_STOP=1 -c "truncate public.shift_definitions cascade" -f data.sql
+   ```
+4. Cocokkan jumlah baris tiap tabel, lalu hapus `backup.tar.gz`, `schema.sql`, dan `data.sql`. Isinya data pribadi yang tidak terkunci.
 
 ## 4. Serah terima pengurus
 

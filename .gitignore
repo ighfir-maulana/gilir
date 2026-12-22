@@ -1,0 +1,22 @@
+# Data operasional sensitif: jangan di-commit
+supabase/seed/*.local.*
+.env
+.env.*
+!.env.example
+
+# Build & dependensi
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# Editor/OS/alat bantu
+.claude/
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
+
+  /* Satu warna, hijau botol, dan satu aksen, kuning kunyit.
+     Kunyit hanya untuk yang bermakna: Subuh, sedang jaga, jumlah tugas, menu aktif.
+     Semua pasangan teks ≥ 4,5:1 dan batas kontrol ≥ 3:1 (WCAG 1.4.3, 1.4.11). */
+  --color-kain: #f5f7f5;
+  --color-paper: #ffffff;
+  --color-ink: #14231f;
+  --color-ink-soft: #50605b;
+  --color-line: #dbe2de;
+  --color-control: #73837d;
+  --color-botol: #063f3a;
+  --color-daun: #0b5a50;
+  --color-daun-strong: #063f3a;
+  --color-senja: #3b7268;
+  --color-kunyit: #f6b93b;
+  --color-warn: #7a4700;
+  --color-warn-bg: #fbf4e2;
+  --color-danger: #a81c1c;
+  --color-danger-bg: #fde9e7;
+  --color-chat: #e6f3e1;
+}
+
+@layer base {
+  html {
+    background: var(--color-kain);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus, var(--color-ink));
+    outline-offset: 2px;
+  }
+  ::placeholder {
+    color: var(--color-ink-soft);
+    opacity: 1;
+  }
+  summary {
+    cursor: pointer;
+  }
+  [lang='ar'] {
+    font-family: var(--font-arabic);
+  }
+}
+
+/* Tiga shift: senja (hijau sedang), tengah malam (hijau tergelap), Subuh (kunyit).
+   --focus: garis fokus yang tetap terlihat di atas warna gelap. */
+.band-1 {
+  background: var(--color-senja);
+  --focus: #fff;
+}
+.band-2 {
+  background: var(--color-botol);
+  --focus: #fff;
+}
+.band-3 {
+  background: var(--color-kunyit);
+}
+.on-dark {
+  --focus: #fff;
+}
+
+/* Anyaman sarung hijau di atas hijau, dengan satu benang kunyit. Hanya hiasan. */
+.sarung {
+  background-color: var(--color-botol);
+  background-image:
+    linear-gradient(90deg, transparent 26%, rgb(246 185 59 / 0.85) 26% 29%, transparent 29%),
+    linear-gradient(transparent 26%, rgb(246 185 59 / 0.6) 26% 29%, transparent 29%),
+    linear-gradient(90deg, transparent 55%, rgb(255 255 255 / 0.1) 55% 85%, transparent 85%),
+    linear-gradient(transparent 55%, rgb(255 255 255 / 0.1) 55% 85%, transparent 85%);
+  background-size: 48px 48px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@gilir/scheduler",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Algoritma murni penjadwalan jaga malam (tanpa I/O)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  }
+}

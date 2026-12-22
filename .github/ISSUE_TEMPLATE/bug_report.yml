@@ -1,0 +1,29 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove real names and schedules from text and screenshots before posting.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Press …
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected, and what happened instead }
+    validations: { required: true }
+  - type: input
+    id: environment
+    attributes: { label: Device and browser, placeholder: 'Android 16, Chrome 148' }
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This report contains no real personal data, keys, or deployment addresses
+          required: true

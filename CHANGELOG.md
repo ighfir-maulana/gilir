@@ -1,0 +1,20 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-22
+
+First public version.
+
+### Added
+
+- Fair schedule generation for one or seven nights, with a reason shown for every assignment.
+- Review, publish, and replace a person in a published night.
+- WhatsApp announcement text with an editable template and weekly summary.
+- Student list, absence periods, and records of duties done before using the app.
+- Corrections to past nights, with a required reason.
+- Staff roles (admin and operator) and admin handover through a one-time link.
+- Append-only audit log and automatic data retention.
+- Protection against two people overwriting each other's changes.

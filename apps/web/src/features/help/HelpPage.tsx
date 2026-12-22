@@ -1,0 +1,107 @@
+import { PageTitle } from '@/components/ui';
+import { useSignedIn } from '@/features/auth/AuthProvider';
+
+const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
+  {
+    q: 'Membuat jadwal untuk seminggu',
+    steps: [
+      'Buka Beranda, lalu tekan "Buat jadwal" dan "Buat jadwal" sekali lagi.',
+      'Periksa nama-nama di kotak rancangan.',
+      'Tekan "Sahkan 7 malam dan bagikan", lalu kirim ringkasannya ke grup.',
+    ],
+  },
+  {
+    q: 'Mengumumkan jaga malam ini',
+    steps: [
+      'Buka Beranda, lalu tekan "Bagikan ke WhatsApp".',
+      'Di ponsel tekan "Kirim ke WhatsApp" dan pilih grupnya. Di komputer tekan "Salin teks", lalu tempel di grup.',
+    ],
+  },
+  {
+    q: 'Ada yang berhalangan mendadak',
+    steps: [
+      'Di Beranda, tekan "Ganti santri", lalu "Ganti" di samping namanya.',
+      'Pilih pengganti. Yang paling atas adalah yang paling lama tidak jaga.',
+      'Tekan "Bagikan ke WhatsApp" lagi supaya grup tahu perubahannya.',
+    ],
+  },
+  {
+    q: 'Santri izin beberapa hari',
+    steps: [
+      'Buka Santri, lalu tekan namanya.',
+      'Pilih Izin, Cuti, atau Sakit, isi tanggalnya, lalu tekan "Simpan".',
+      'Kalau ia sudah terjadwal, Beranda akan meminta Anda mencari pengganti.',
+    ],
+  },
+  {
+    q: 'Santri baru datang atau keluar',
+    steps: [
+      'Santri baru: buka Santri, tekan "Tambah santri", lalu tulis namanya.',
+      'Santri keluar: tekan namanya, lalu "Sudah keluar dari pondok".',
+    ],
+  },
+  {
+    q: 'Memperbaiki catatan jaga yang lalu (admin)',
+    steps: [
+      'Jaga sebelum aplikasi dipakai: buka Santri, tekan namanya, lalu "Catat jaga yang lalu".',
+      'Yang jaga ternyata orang lain: buka Riwayat, tekan "Koreksi" di malam itu, lalu "Ganti".',
+      'Setiap perbaikan tersimpan di Catatan perubahan, lengkap dengan alasannya.',
+    ],
+  },
+  {
+    q: 'Ganti admin',
+    steps: [
+      'Admin lama: buka Pengurus, tekan "Tambah pengurus", lalu kirim tautannya ke admin baru.',
+      'Admin baru: buka tautan itu dan buat kata sandi sendiri.',
+      'Admin baru: buka Pengurus, tekan nama admin lama, lalu "Akhiri tugas".',
+    ],
+  },
+  {
+    q: 'Lupa kata sandi',
+    steps: [
+      'Minta admin lain membuka Pengurus, menekan nama Anda, lalu "Buat tautan masuk".',
+      'Buka tautan yang ia kirim dan buat kata sandi baru.',
+    ],
+  },
+];
+
+export function HelpPage() {
+  const { session, isAdmin } = useSignedIn();
+  return (
+    <div className="max-w-2xl">
+      <PageTitle>Bantuan</PageTitle>
+      <div className="border-t border-line">
+        {TOPICS.map((t) => (
+          <details key={t.q} className="border-b border-line">
+            <summary className="min-h-14 content-center text-lg font-bold">{t.q}</summary>
+            <ol className="list-decimal space-y-2 pb-5 pl-6">
+              {t.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+          </details>
+        ))}
+      </div>
+      <section aria-labelledby="istilah" className="mt-8">
+        <h2 id="istilah" className="text-lg font-bold">
+          Arti istilah
+        </h2>
+        <dl className="mt-2 space-y-2">
+          <div>
+            <dt className="font-semibold">Rancangan</dt>
+            <dd className="text-ink-soft">Jadwal yang masih bisa dihapus dan belum berlaku.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Sah</dt>
+            <dd className="text-ink-soft">
+              Jadwal yang berlaku dan dihitung sebagai giliran santri.
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <p className="mt-8 text-ink-soft">
+        Anda masuk sebagai {isAdmin ? 'admin' : 'operator'} dengan email {session.user.email}.
+      </p>
+    </div>
+  );
+}

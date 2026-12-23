@@ -79,8 +79,8 @@ export function ActivationPage({ onDone }: { onDone: () => void }) {
         <>
           <h1 className="text-3xl font-extrabold tracking-tight">Buat kata sandi</h1>
           <p className="mt-2 text-ink-soft">
-            Untuk masuk ke aplikasi Jaga Malam. Gabungkan beberapa kata dan angka supaya mudah
-            diingat, dan jangan beri tahu siapa pun.
+            Untuk masuk ke aplikasi Gilir. Gabungkan beberapa kata dan angka supaya mudah diingat,
+            dan jangan beri tahu siapa pun.
           </p>
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <PasswordField

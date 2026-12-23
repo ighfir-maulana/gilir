@@ -28,6 +28,10 @@ export function renderTemplate(body: string, night: NightForMessage, times: Shif
     jam_shift2: times[2],
     jam_shift3: times[3],
   };
+  return fillPlaceholders(body, values);
+}
+
+export function fillPlaceholders(body: string, values: Readonly<Record<string, string>>): string {
   return body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (match, key: string) => values[key] ?? match);
 }
 
@@ -53,9 +57,6 @@ export const PLACEHOLDER_LABELS = {
   jam_shift3: 'Jam Shift 3',
 } as const;
 
-export type Placeholder = keyof typeof PLACEHOLDER_LABELS;
-export const PLACEHOLDERS = Object.keys(PLACEHOLDER_LABELS) as Placeholder[];
-
 /** Titik awal bagi pondok yang belum punya teks; sengaja umum dan boleh diubah semuanya. */
 export const STARTER_TEMPLATE = `Assalamu'alaikum warahmatullahi wabarakatuh
 
@@ -74,11 +75,24 @@ export const STARTER_TEMPLATE = `Assalamu'alaikum warahmatullahi wabarakatuh
 Mohon hadir tepat waktu. Kalau berhalangan, segera hubungi pengurus.`;
 
 /** Tanpa ini pengumuman terkirim tanpa tanggal atau nama yang jaga. */
-const REQUIRED: readonly Placeholder[] = ['hari_tanggal', 'shift1', 'shift2', 'shift3'];
+const REQUIRED = ['hari_tanggal', 'shift1', 'shift2', 'shift3'] as const;
 
-export function missingPlaceholders(body: string): Placeholder[] {
+/** Bagian otomatis yang dikenal satu macam pengumuman. */
+export interface TemplateSpec {
+  readonly labels: Readonly<Record<string, string>>;
+  readonly required: readonly string[];
+  readonly starter: string;
+}
+
+export const NIGHT_TEMPLATE: TemplateSpec = {
+  labels: PLACEHOLDER_LABELS,
+  required: REQUIRED,
+  starter: STARTER_TEMPLATE,
+};
+
+export function missingPlaceholders(body: string, spec: TemplateSpec = NIGHT_TEMPLATE): string[] {
   const found = new Set(placeholdersIn(body));
-  return REQUIRED.filter((p) => !found.has(p));
+  return spec.required.filter((p) => !found.has(p));
 }
 
 function placeholdersIn(body: string): string[] {
@@ -86,8 +100,8 @@ function placeholdersIn(body: string): string[] {
 }
 
 /** Placeholder di template yang tidak dikenal (untuk peringatan di editor). */
-export function unknownPlaceholders(body: string): string[] {
-  return [...new Set(placeholdersIn(body).filter((k) => !(k in PLACEHOLDER_LABELS)))];
+export function unknownPlaceholders(body: string, spec: TemplateSpec = NIGHT_TEMPLATE): string[] {
+  return [...new Set(placeholdersIn(body).filter((k) => !(k in spec.labels)))];
 }
 
 /** Salin ke clipboard; mengembalikan false bila tidak didukung (FR-5.3 fallback manual). */

@@ -7,6 +7,7 @@ Technical documents are in English. Documents for the boarding school staff are 
 | [Architecture](architecture.md) | Developers | English |
 | [Decision records](adr/README.md) | Developers | English |
 | [Product requirements](product/prd.md) | Product, developers | Indonesian |
+| [Cleaning duty requirements](product/prd-cleaning.md) | Product, developers | Indonesian |
 | [Runbook](operations/runbook.md) | Whoever operates a deployment | Indonesian |
 | [Admin handover guide](operations/panduan-serah-terima.md) | Boarding school admins | Indonesian |
 | [Workflow and UX audit](design/audit-ux.md) | Designers, developers | Indonesian |

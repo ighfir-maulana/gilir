@@ -17,8 +17,8 @@
    Lalu pasang fungsi server untuk menu Pengurus: `supabase functions deploy pengurus`.
 5. Buat admin pertama: Authentication → Users → *Add user* → *Create new user*, isi email dan kata sandi kuat, centang *Auto Confirm User*. (Jangan *Invite user*: tautan bawaan Supabase tidak mengarah ke halaman pembuatan kata sandi aplikasi.) Lalu jalankan di SQL Editor:
    ```sql
-   insert into public.staff (user_id, full_name, role)
-   select id, 'Nama Admin', 'admin' from auth.users where email = 'email@admin';
+   insert into public.staff (user_id, full_name, role, section)
+   select id, 'Nama Admin', 'admin', 'security' from auth.users where email = 'email@admin';
    ```
    Pengurus berikutnya ditambahkan dari menu **Pengurus** di aplikasi.
 6. Isi teks pengumuman dari aplikasi: menu **Teks WA → Tulis teks**.

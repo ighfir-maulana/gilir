@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { Button, Loading, Notice, PageTitle } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { formatWaDate } from '@/lib/dates';
+import { SECTION_LABEL } from '@/lib/sections';
 import type { StaffMember } from '@/services/api';
 import { useStaff } from '@/services/queries';
 import { AccessLinkDialog, type IssuedLink } from './AccessLinkDialog';
@@ -19,7 +20,7 @@ function lastSeen(member: StaffMember): string {
 
 /** FR-1.3: siapa yang bisa masuk, dan serah terima admin tanpa bantuan orang IT. */
 export function StaffPage() {
-  const { session } = useSignedIn();
+  const { session, section } = useSignedIn();
   const staff = useStaff(true);
   const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState<StaffMember | null>(null);
@@ -64,7 +65,8 @@ export function StaffPage() {
                   {m.user_id === session.user.id && ' (Anda)'}
                 </span>
                 <span className="block text-sm text-ink-soft">
-                  {m.role === 'admin' ? 'Admin' : 'Operator'}. {lastSeen(m)}
+                  {m.role === 'admin' ? 'Admin' : 'Operator'}
+                  {m.section !== section && ` sie ${SECTION_LABEL[m.section]}`}. {lastSeen(m)}
                 </span>
               </span>
               <ChevronRight className="size-5 shrink-0 text-ink-soft" aria-hidden />

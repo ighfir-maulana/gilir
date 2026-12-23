@@ -37,6 +37,28 @@ export function formatShortDate(night: string): string {
     .replace(',', '');
 }
 
+/** Waktu WIB sekarang, format `YYYY-MM-DDTHH:mm`, untuk dibandingkan dengan batas waktu. */
+export function nowWib(now: Date = new Date()): string {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: TIME_ZONE,
+  }).format(now);
+  return `${todayWib(now)}T${time}`;
+}
+
+/** 0 = Minggu, 6 = Sabtu. */
+export function weekdayOf(date: string): number {
+  return calendarDate(date).getUTCDay();
+}
+
+export const WEEKDAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] as const;
+
+/** "03.00" dari "03:00:00". */
+export function formatTime(time: string): string {
+  return time.slice(0, 5).replace(':', '.');
+}
+
 /** Label relatif untuk malam: "Malam ini", "Besok malam", atau tanggal. */
 export function nightLabel(night: string, today: string = todayWib()): string {
   if (night === today) return 'Malam ini';

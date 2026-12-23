@@ -29,7 +29,7 @@ export function accessMessage(input: {
   orgName: string;
 }): string {
   return [
-    `Assalamu'alaikum ${input.name}. Ini tautan untuk masuk ke aplikasi Jaga Malam ${input.orgName}.`,
+    `Assalamu'alaikum ${input.name}. Ini tautan untuk masuk ke aplikasi Gilir ${input.orgName}.`,
     `Buka, lalu buat kata sandi Anda sendiri:\n${input.url}`,
     'Tautan ini berlaku 1 jam dan hanya bisa dipakai sekali. Jangan diteruskan ke orang lain.',
     `Berikutnya cukup masuk di ${input.origin} dengan email ${input.email}.`,

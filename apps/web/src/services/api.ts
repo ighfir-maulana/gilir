@@ -16,6 +16,7 @@ export type ManualDuty = Tables['manual_duties']['Row'];
 export type Night = Tables['nights']['Row'];
 export type StudentStats = Database['public']['Views']['student_stats']['Row'];
 export type StaffRole = Database['public']['Enums']['staff_role'];
+export type StaffSection = Database['public']['Enums']['staff_section'];
 export type UnavailKind = Database['public']['Enums']['unavail_kind'];
 export type StaffMember = Database['public']['Functions']['list_staff']['Returns'][number];
 export type AuditEntry = Tables['audit_log']['Row'];
@@ -27,8 +28,23 @@ export interface NightWithSlots extends Night {
 // ---------------------------------------------------------------------------
 // Pengurus
 // ---------------------------------------------------------------------------
-export async function fetchMyRole(): Promise<StaffRole | null> {
-  return unwrap(await supabase.rpc('current_staff_role'));
+export interface Access {
+  readonly role: StaffRole;
+  readonly section: StaffSection;
+}
+
+/** null = bukan pengurus aktif. */
+export async function fetchMyAccess(): Promise<Access | null> {
+  const [role, section] = await Promise.all([
+    supabase.rpc('current_staff_role').then((r) => unwrap(r)),
+    supabase.rpc('current_staff_section').then((r) => unwrap(r)),
+  ]);
+  return role && section ? { role, section } : null;
+}
+
+/** Sie yang pengurusnya boleh diatur admin ini: sienya sendiri, dan sie yang belum berjalan. */
+export async function fetchManageableSections(): Promise<StaffSection[]> {
+  return unwrap(await supabase.rpc('manageable_sections'));
 }
 
 export async function fetchStaff(): Promise<StaffMember[]> {
@@ -50,8 +66,12 @@ async function callStaffFunction(body: Record<string, unknown>): Promise<AccessT
   return data;
 }
 
-export const inviteStaff = (input: { email: string; full_name: string; role: StaffRole }) =>
-  callStaffFunction({ action: 'invite', ...input });
+export const inviteStaff = (input: {
+  email: string;
+  full_name: string;
+  role: StaffRole;
+  section: StaffSection;
+}) => callStaffFunction({ action: 'invite', ...input });
 
 export const createAccessLink = (userId: string) =>
   callStaffFunction({ action: 'link', user_id: userId });
@@ -142,6 +162,19 @@ export function unavailableOn(periods: readonly Unavailability[], night: string)
   return new Set(
     periods
       .filter((p) => p.starts_on <= night && (p.ends_on === null || p.ends_on >= night))
+      .map((p) => p.student_id),
+  );
+}
+
+/** Berhalangan di hari mana pun dalam rentang ini (inklusif). */
+export function unavailableBetween(
+  periods: readonly Unavailability[],
+  from: string,
+  to: string,
+): Set<string> {
+  return new Set(
+    periods
+      .filter((p) => p.starts_on <= to && (p.ends_on === null || p.ends_on >= from))
       .map((p) => p.student_id),
   );
 }

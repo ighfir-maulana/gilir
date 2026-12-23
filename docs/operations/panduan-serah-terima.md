@@ -1,6 +1,6 @@
 # Panduan Serah Terima Admin
 
-Untuk admin Jaga Malam. Tidak perlu mengerti komputer. Kerjakan **sebelum** admin lama pindah, waktunya sekitar 10 menit, paling mudah sambil duduk berdua.
+Untuk admin Gilir, sie mana pun. Tidak perlu mengerti komputer. Kerjakan **sebelum** admin lama pindah, waktunya sekitar 10 menit, paling mudah sambil duduk berdua.
 
 ## Ganti admin
 
@@ -17,6 +17,12 @@ Untuk admin Jaga Malam. Tidak perlu mengerti komputer. Kerjakan **sebelum** admi
 6. Kalau sudah lancar: tekan **Pengurus**, tekan nama admin lama, lalu **Akhiri tugas**.
 
 Langkah 6 sengaja dilakukan admin baru. Kalau ia bisa menekannya, berarti ia pasti sudah bisa masuk.
+
+## Membuka sie baru
+
+Setiap sie punya admin sendiri dan jadwalnya tidak terlihat oleh sie lain. Selama sebuah sie belum punya admin yang pernah masuk, admin sie lain bisa mendaftarkannya: **Tambah pengurus**, lalu pilih **Sie**. Setelah admin pertamanya masuk, sie itu mengatur pengurusnya sendiri.
+
+Satu akun hanya untuk satu sie. Yang bertugas di dua sie memakai dua email.
 
 ## Kalau ada masalah
 

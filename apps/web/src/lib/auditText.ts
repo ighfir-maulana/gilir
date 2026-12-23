@@ -7,6 +7,13 @@ const NIGHT_ACTIONS: Record<string, string> = {
   REPLACE: 'diganti santrinya',
   CORRECT: 'dikoreksi',
 };
+const CHORE_ACTIONS: Record<string, string> = {
+  PUBLISH: 'disahkan',
+  REPLACE: 'diganti orangnya',
+  CORRECT: 'dikoreksi',
+  RECORD: 'dicatat',
+  DELETE: 'dihapus',
+};
 const ROW_ACTIONS: Record<string, string> = {
   INSERT: 'ditambahkan',
   UPDATE: 'diubah',
@@ -56,6 +63,12 @@ export function describeAudit(
       if (before === false && after === true) return `${name} kembali menjadi pengurus`;
       return `Pengurus ${name} ${verb}`;
     }
+    case 'chore_rounds':
+      return `Kuras kamar mandi ${entry.row_key ? formatWaDate(entry.row_key) : ''} ${CHORE_ACTIONS[entry.action] ?? verb}`;
+    case 'chore_places':
+      return `Tempat ${get('name') ?? ''} ${verb}`;
+    case 'chore_settings':
+      return `Hari, batas waktu, atau teks pengumuman kuras ${verb}`;
     case 'wa_template':
       return `Teks pengumuman ${verb}`;
     default:

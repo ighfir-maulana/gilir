@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Filter students by turn (upcoming, done, never) and by shift.
 - Staff sections: security and cleaning. Each section sees only its own schedules, staff, and change log; students and absences are shared.
+- Weekly bathroom cleaning for the cleaning section: places, start day and deadline, fair division for up to eight weeks, review and publish, swapping turns or places, WhatsApp text, history, and corrections.
 
 ### Changed
 

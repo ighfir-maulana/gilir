@@ -19,7 +19,7 @@ There is no custom application server. The database is the security boundary, be
 
 | Part | Responsibility |
 |---|---|
-| `packages/scheduler` | Chooses who is on duty. Pure functions: history, roster, absences, date, and seed in; draft with reasons out |
+| `packages/scheduler` | Chooses who is on night duty (`generate`) or cleaning duty (`chores`). Pure functions: history, roster, absences, date, and seed in; draft with reasons out |
 | `apps/web` | Interface. All Supabase access goes through `src/services` |
 | `supabase/migrations` | Schema, permissions, schedule rules, audit, retention |
 | `supabase/functions/pengurus` | Creates staff accounts and one-time sign-in links. The only place that uses the service role |
@@ -41,6 +41,24 @@ Publishing re-checks every hard rule in the database, in one transaction with a 
 | Shift rotation | Soft | Scheduler |
 | No repeated pairs | Soft | Scheduler |
 
+## How bathroom cleaning is scheduled
+
+1. Keep active students who are available on every day from the start to the deadline.
+2. Take the people who have waited longest, then those with the fewest turns. Ties are broken by a seeded random order.
+3. Match people to places so that nobody repeats a place from their last two turns, using a minimum-cost matching.
+4. Save as drafts. Staff review and publish.
+
+When someone cannot make it, the app first offers a swap with a person from the next round, so both keep the same number of turns.
+
+| Rule | Kind | Enforced in |
+|---|---|---|
+| One person per place, one place per person in a round | Hard | Scheduler, UI, database |
+| Nobody scheduled while absent | Hard | Scheduler, UI, database |
+| Longest wait first | Soft, staff can choose someone else | Scheduler, UI |
+| No repeat of the last two places | Soft | Scheduler, UI |
+
+Place names and announcement text are data entered in the app. They are never part of the code.
+
 ## Roles
 
 Every account has a role and a section. See [ADR 0005](adr/0005-separate-sections-in-one-database.md).
@@ -51,6 +69,8 @@ Every account has a role and a section. See [ADR 0005](adr/0005-separate-section
 | Add, rename, or remove students | Yes | Yes | No | No |
 | Read, create, and publish night duty | Yes | Yes | No | No |
 | Edit the announcement text, correct past nights | No | Yes | No | No |
+| Read, create, and publish cleaning duty | No | No | Yes | Yes |
+| Edit places, times, and cleaning text, correct past rounds | No | No | No | Yes |
 | Manage staff, read the audit log | No | Own section | No | Own section |
 
 People who are not signed in, or who are not active staff, can read nothing.

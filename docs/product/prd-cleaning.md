@@ -4,7 +4,7 @@
 |---|---|
 | Versi | 0.1 |
 | Tanggal | 23 Desember 2026 |
-| Status | Aturan disepakati; tahap 1 (hak akses per sie) dikerjakan lebih dulu |
+| Status | Aturan disepakati; tahap 1 (hak akses per sie) dan tahap 2 (kuras kamar mandi) selesai dibuat |
 | Melengkapi | [`prd.md`](prd.md). Aturan jaga malam di sana tidak berubah |
 
 Nama tempat, nama orang, dan teks pengumuman asli tidak ditulis di sini ([ADR 0004](../adr/0004-keep-deployment-details-out-of-the-repository.md)). Semuanya diisi pengurus di aplikasi.

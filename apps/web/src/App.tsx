@@ -5,6 +5,8 @@ import { Button, Loading } from '@/components/ui';
 import { signOut, useAuth } from '@/features/auth/AuthProvider';
 import { ActivationPage } from '@/features/auth/ActivationPage';
 import { CleaningHomePage } from '@/features/cleaning/CleaningHomePage';
+import { ChoreHistoryPage } from '@/features/cleaning/ChoreHistoryPage';
+import { ChoreSettingsPage } from '@/features/cleaning/ChoreSettingsPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { HistoryPage } from '@/features/history/HistoryPage';
 import { SchedulePage } from '@/features/schedule/SchedulePage';
@@ -56,7 +58,11 @@ export function App() {
               <Route path="pengumuman" element={<TemplatePage />} />
             </>
           ) : (
-            <Route index element={<CleaningHomePage />} />
+            <>
+              <Route index element={<CleaningHomePage />} />
+              <Route path="riwayat" element={<ChoreHistoryPage />} />
+              {auth.role === 'admin' && <Route path="atur" element={<ChoreSettingsPage />} />}
+            </>
           )}
           <Route path="santri" element={<StudentsPage />} />
           {auth.role === 'admin' && <Route path="pengurus" element={<StaffPage />} />}

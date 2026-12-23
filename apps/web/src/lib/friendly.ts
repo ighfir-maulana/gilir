@@ -6,6 +6,7 @@ export function friendly(message: string): string {
     return 'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.';
   if (message.includes('students_active_nickname_uq'))
     return 'Nama panggilan itu sudah dipakai santri aktif lain.';
+  if (message.includes('chore_places_active_name_uq')) return 'Nama tempat itu sudah ada.';
   return message
     .replace(/\s*\((?:BR|FR)-[\d.]+\)/g, '')
     .replace(/\d{4}-\d{2}-\d{2}/g, formatWaDate)

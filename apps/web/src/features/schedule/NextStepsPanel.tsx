@@ -1,6 +1,5 @@
-import { CircleCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { StepList, type StepView } from '@/components/StepList';
 import { Button } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { formatWaDate } from '@/lib/dates';
@@ -27,19 +26,7 @@ export function NextStepsPanel({
   const navigate = useNavigate();
   const { isAdmin } = useSignedIn();
 
-  if (steps.length === 0) {
-    return (
-      <p className="flex items-center gap-2 text-daun-strong">
-        <CircleCheck className="size-5 shrink-0" aria-hidden />
-        <span>
-          Semua beres.
-          {lastPlanned && ` Jadwal sudah siap sampai ${formatWaDate(lastPlanned)}.`}
-        </span>
-      </p>
-    );
-  }
-
-  function render(step: NextStep): { title: string; body: ReactNode; action: ReactNode } {
+  function render(step: NextStep): StepView {
     switch (step.kind) {
       case 'add-students':
         return {
@@ -102,27 +89,9 @@ export function NextStepsPanel({
   }
 
   return (
-    <section aria-labelledby="tugas">
-      <h2 id="tugas" className="flex items-center gap-2 text-lg font-extrabold">
-        Yang perlu dikerjakan{' '}
-        <span className="grid h-7 min-w-7 place-items-center rounded-full bg-kunyit px-2 text-sm tabular-nums">
-          {steps.length}
-        </span>
-      </h2>
-      <ol className="mt-2 divide-y divide-line rounded-2xl border-2 border-ink bg-paper">
-        {steps.map((step, i) => {
-          const { title, body, action } = render(step);
-          return (
-            <li key={i} className="grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5">
-              <div>
-                <h3 className="text-lg leading-snug font-bold">{title}</h3>
-                <p className="mt-0.5 text-ink-soft">{body}</p>
-              </div>
-              {action}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+    <StepList
+      steps={steps.map(render)}
+      done={lastPlanned && `Jadwal sudah siap sampai ${formatWaDate(lastPlanned)}.`}
+    />
   );
 }

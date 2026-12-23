@@ -5,6 +5,7 @@ import {
   KeyRound,
   LogOut,
   MessageSquareText,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -15,25 +16,34 @@ import type { StaffSection } from '@/services/api';
 
 const HOME = { to: '/', label: 'Beranda', icon: House };
 const STUDENTS = { to: '/santri', label: 'Santri', icon: Users };
+const HISTORY = { to: '/riwayat', label: 'Riwayat', icon: History };
 const STAFF = { to: '/pengurus', label: 'Pengurus', icon: KeyRound };
 
-const SECTION: Record<StaffSection, { title: string; links: readonly (typeof HOME)[] }> = {
+const SECTION: Record<
+  StaffSection,
+  { title: string; links: readonly (typeof HOME)[]; adminLinks: readonly (typeof HOME)[] }
+> = {
   security: {
     title: 'Jaga Malam',
     links: [
       HOME,
       STUDENTS,
-      { to: '/riwayat', label: 'Riwayat', icon: History },
+      HISTORY,
       { to: '/pengumuman', label: 'Teks WA', icon: MessageSquareText },
     ],
+    adminLinks: [STAFF],
   },
-  cleaning: { title: 'Piket Kebersihan', links: [HOME, STUDENTS] },
+  cleaning: {
+    title: 'Piket Kebersihan',
+    links: [HOME, STUDENTS, HISTORY],
+    adminLinks: [{ to: '/atur', label: 'Atur', icon: SlidersHorizontal }, STAFF],
+  },
 };
 
 export function AppShell() {
   const { role, isAdmin, section } = useSignedIn();
-  const { title } = SECTION[section];
-  const links = isAdmin ? [...SECTION[section].links, STAFF] : SECTION[section].links;
+  const { title, links: baseLinks, adminLinks } = SECTION[section];
+  const links = isAdmin ? [...baseLinks, ...adminLinks] : baseLinks;
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);

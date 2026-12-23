@@ -28,14 +28,14 @@ const KIND_LABEL: Record<UnavailKind, string> = { izin: 'Izin', cuti: 'Cuti', sa
 export function StudentDialog({
   student,
   periods,
-  scheduledNights,
+  scheduledDates,
   duties,
   onClose,
 }: {
   student: Student;
   periods: readonly Unavailability[];
-  /** Malam mendatang yang memuat santri ini, untuk memberi tahu akibat izin/keluar. */
-  scheduledNights: readonly string[];
+  /** Rentang tanggal tugas mendatang santri ini, untuk memberi tahu akibat izin/keluar. */
+  scheduledDates: readonly (readonly [from: string, to: string])[];
   duties: readonly PastDuty[];
   onClose: () => void;
 }) {
@@ -80,7 +80,9 @@ export function StudentDialog({
       setError('Tanggal selesai tidak boleh sebelum tanggal mulai.');
       return;
     }
-    const affected = scheduledNights.filter((n) => n >= startsOn && (!endsOn || n <= endsOn));
+    const affected = scheduledDates.filter(
+      ([from, to]) => to >= startsOn && (!endsOn || from <= endsOn),
+    );
     void run(
       () =>
         addUnavailability({ student_id: student.id, kind, starts_on: startsOn, ends_on: endsOn }),
@@ -112,7 +114,7 @@ export function StudentDialog({
         onConfirm={() =>
           void run(
             () => setAlumni(student.id, today),
-            scheduledNights.length > 0
+            scheduledDates.length > 0
               ? `Dicatat. Cari pengganti ${student.nickname} di Beranda.`
               : `${student.nickname} tidak dijadwalkan lagi.`,
           )

@@ -43,6 +43,40 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
   },
   {
     only: 'cleaning',
+    q: 'Membuat jadwal kuras kamar mandi',
+    steps: [
+      'Buka Beranda, tekan "Buat jadwal", lalu "Buat jadwal" sekali lagi. Empat minggu dibagi sekaligus.',
+      'Periksa nama-nama di kotak rancangan.',
+      'Tekan "Sahkan 4 minggu dan bagikan", lalu kirim ke grup.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Ada yang berhalangan menguras',
+    steps: [
+      'Di Beranda, tekan "Ganti santri", lalu "Ganti" di samping namanya.',
+      'Pilih yang paling atas. Kalau tertulis "Tukar giliran", keduanya bertukar tanggal, jadi yang berhalangan mengganti di giliran berikutnya.',
+      'Tekan "Bagikan ke WhatsApp" lagi supaya grup tahu perubahannya.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Mencatat kuras sebelum aplikasi dipakai (admin)',
+    steps: [
+      'Buka Riwayat, lalu tekan "Catat yang lalu".',
+      'Pilih tanggal dan nama yang bertugas. Tempat yang tidak ingat boleh dikosongkan.',
+      'Catat sebelum membuat jadwal pertama, supaya yang baru menguras tidak langsung kebagian lagi.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Mengubah tempat, hari, atau teks WhatsApp (admin)',
+    steps: [
+      'Buka Atur, lalu ubah bagian yang perlu. Hari dan tempat baru berlaku untuk jadwal yang dibuat setelahnya.',
+    ],
+  },
+  {
+    only: 'cleaning',
     q: 'Santri izin beberapa hari',
     steps: [
       'Buka Santri, lalu tekan namanya.',

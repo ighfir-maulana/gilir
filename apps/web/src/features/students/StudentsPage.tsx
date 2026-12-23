@@ -1,12 +1,15 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { SHIFTS } from '@gilir/scheduler';
+import { choreRecord, SHIFTS } from '@gilir/scheduler';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
+import { toChoreHistory } from '@/lib/chores';
 import { addDays, formatShortDate, todayWib } from '@/lib/dates';
 import { unavailableOn, type Student } from '@/services/api';
 import {
+  useChorePlaces,
+  useChoreRounds,
   useManualDuties,
   useNights,
   useStats,
@@ -54,6 +57,22 @@ export function StudentsPage() {
     isSecurity,
   );
   const manual = useManualDuties(isSecurity);
+  const places = useChorePlaces(!isSecurity);
+  const rounds = useChoreRounds(!isSecurity);
+  const chores = useMemo(() => {
+    const placeOf = new Map((places.data ?? []).map((p) => [p.id, p.name]));
+    const published = (rounds.data ?? []).filter((r) => r.status === 'published');
+    return { placeOf, published, history: toChoreHistory(published) };
+  }, [places.data, rounds.data]);
+  /** Keterangan di bawah nama untuk sie kebersihan. */
+  const choreText = (id: string) => {
+    const record = choreRecord(chores.history, id, '9999-12-31');
+    if (!record.lastDate) return 'Belum pernah menguras';
+    const where = `${formatShortDate(record.lastDate)} di ${chores.placeOf.get(record.places[0]!)}`;
+    return record.lastDate >= today
+      ? `Akan menguras ${where}, giliran ke-${record.total}`
+      : `Sudah menguras ${record.total} kali, terakhir ${where}`;
+  };
 
   const rows = useMemo(() => {
     const away = unavailableOn(periods.data ?? [], today);
@@ -82,8 +101,9 @@ export function StudentsPage() {
     });
   }, [students.data, stats.data, periods.data, today]);
 
-  if (students.isLoading || stats.isLoading || periods.isLoading) return <Loading />;
-  const error = students.error ?? stats.error ?? periods.error;
+  const queries = [students, stats, periods, places, rounds];
+  if (queries.some((q) => q.isLoading)) return <Loading />;
+  const error = queries.find((q) => q.error)?.error;
   if (error) return <Notice tone="danger">{error.message}</Notice>;
 
   const counts = Object.fromEntries(
@@ -214,7 +234,7 @@ export function StudentsPage() {
                   <span className="block truncate font-bold">{r.student.nickname}</span>
                   <span className="block text-sm text-ink-soft">
                     {r.away || !isSecurity
-                      ? r.away
+                      ? (r.away ?? choreText(r.student.id))
                       : r.lastDate
                         ? turnOf(r, today) === 'upcoming'
                           ? `Akan jaga ${formatShortDate(r.lastDate)} di Shift ${r.lastShift}, giliran ke-${r.total}`
@@ -241,9 +261,19 @@ export function StudentsPage() {
         <StudentDialog
           student={editing}
           periods={(periods.data ?? []).filter((p) => p.student_id === editing.id)}
-          scheduledNights={(nights.data ?? [])
-            .filter((n) => n.night_date >= today && n.slots.some((s) => s.studentId === editing.id))
-            .map((n) => n.night_date)}
+          scheduledDates={
+            isSecurity
+              ? (nights.data ?? [])
+                  .filter(
+                    (n) => n.night_date >= today && n.slots.some((s) => s.studentId === editing.id),
+                  )
+                  .map((n) => [n.night_date, n.night_date] as const)
+              : chores.published
+                  .filter(
+                    (r) => r.due_on >= today && r.slots.some((s) => s.studentId === editing.id),
+                  )
+                  .map((r) => [r.starts_on, r.due_on] as const)
+          }
           duties={pastDuties(editing.id, today, nights.data ?? [], manual.data ?? [])}
           onClose={() => setEditing(null)}
         />

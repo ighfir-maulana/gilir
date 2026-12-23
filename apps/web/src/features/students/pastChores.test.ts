@@ -10,14 +10,13 @@ const round = (id: string, starts_on: string, status: 'draft' | 'published' = 'p
     starts_on,
     due_on: starts_on,
     due_time: '21:00:00',
-    slots: [{ placeId: 'p1', studentId: 'a', isLead: true }],
+    slots: [{ placeId: 'p1', studentId: 'a' }],
   }) as unknown as ChoreRound;
 const duty = {
   student_id: 'a',
   kind: 'weekly',
   done_on: '2026-12-11',
   place_id: null,
-  is_lead: true,
 } as ChoreDuty;
 
 describe('pastChores', () => {
@@ -35,7 +34,5 @@ describe('pastChores', () => {
       { duty },
       { roundId: 'lama' },
     ]);
-    // PJ hanya ada di bersih-bersih mingguan.
-    expect(past.map((p) => p.isLead)).toEqual([false, true, false]);
   });
 });

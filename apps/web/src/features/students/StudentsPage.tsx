@@ -6,13 +6,16 @@ import { choreRecord, SHIFTS } from '@gilir/scheduler';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
 import { recordedHistory, toChoreHistory } from '@/lib/chores';
+import { describeLimits } from './ChoreLimitsDialog';
 import { addDays, formatShortDate, nowWib, todayWib } from '@/lib/dates';
 import { unavailableOn } from '@/lib/absences';
 import type { Student } from '@/services/api';
 import {
   useChoreDuties,
+  useChoreLimits,
   useChorePlaces,
   useChoreRounds,
+  useChoreSettings,
   useManualDuties,
   useNights,
   useStats,
@@ -64,6 +67,9 @@ export function StudentsPage() {
   const places = useChorePlaces(!isSecurity);
   const rounds = useChoreRounds(!isSecurity);
   const choreDuties = useChoreDuties(!isSecurity);
+  const choreLimits = useChoreLimits(!isSecurity);
+  const choreSettings = useChoreSettings(!isSecurity);
+  const limitsOf = (id: string) => choreLimits.data?.find((l) => l.student_id === id) ?? null;
   const chores = useMemo(() => {
     const placeOf = new Map((places.data ?? []).map((p) => [p.id, p.name]));
     const published = (rounds.data ?? []).filter((r) => r.status === 'published');
@@ -90,9 +96,12 @@ export function StudentsPage() {
       return `${formatShortDate(date)}${place ? ` di ${place}` : ''}`;
     };
     const when = (record: typeof kuras) => at(record.lastDate!, record.places[0]);
+    const limits = limitsOf(id);
     const parts = [
       !kuras.lastDate
-        ? 'Belum pernah menguras.'
+        ? limits?.skip_kinds.includes('bathroom')
+          ? ''
+          : 'Belum pernah menguras.'
         : kuras.lastDate >= today
           ? `Akan menguras ${when(kuras)}, giliran ke-${kuras.total}.`
           : `Sudah menguras ${kuras.total} kali, terakhir ${when(kuras)}.`,
@@ -101,19 +110,20 @@ export function StudentsPage() {
       .filter((h) => h.studentId === id)
       .sort((a, b) => a.date.localeCompare(b.date));
     const next = weekly.find((h) => h.date >= today) ?? weekly.at(-1);
-    if (next) {
-      const led = weekly.filter((h) => h.isLead && h.date < today).length;
-      parts.push(
-        `Bersih-bersih ${at(next.date, next.placeId)}${next.isLead ? ' sebagai PJ' : ''}. ${led > 0 ? `Sudah ${led} kali` : 'Belum pernah'} jadi PJ.`,
-      );
-    }
+    if (next) parts.push(`Bersih-bersih ${at(next.date, next.placeId)}.`);
     const tank = choreRecord(chores.tank, id, '9999-12-31').total;
     const scrap =
       choreRecord(chores.scrap, id, '9999-12-31').total +
       chores.weekly.filter((h) => h.studentId === id && chores.scrapAreas.has(h.placeId)).length;
     if (tank > 0) parts.push(`Tandon ${tank} kali.`);
     if (scrap > 0) parts.push(`Rosok ${scrap} kali.`);
-    return parts.join(' ');
+    const limited = describeLimits(
+      limits,
+      places.data ?? [],
+      choreSettings.data?.find((x) => x.kind === 'weekly')?.start_weekday,
+    );
+    if (limited) parts.push(limited);
+    return parts.filter(Boolean).join(' ');
   };
 
   const rows = useMemo(() => {
@@ -143,7 +153,16 @@ export function StudentsPage() {
     });
   }, [students.data, stats.data, periods.data, today]);
 
-  const queries = [students, stats, periods, places, rounds, choreDuties];
+  const queries = [
+    students,
+    stats,
+    periods,
+    places,
+    rounds,
+    choreDuties,
+    choreLimits,
+    choreSettings,
+  ];
   if (queries.some((q) => q.isLoading)) return <Loading />;
   const error = queries.find((q) => q.error)?.error;
   if (error) return <Notice tone="danger">{error.message}</Notice>;
@@ -318,6 +337,7 @@ export function StudentsPage() {
           }
           chores={pastChores(editing.id, nowWib(), rounds.data ?? [], choreDuties.data ?? [])}
           places={places.data ?? []}
+          limits={limitsOf(editing.id)}
           duties={pastDuties(editing.id, today, nights.data ?? [], manual.data ?? [])}
           onClose={() => setEditing(null)}
         />

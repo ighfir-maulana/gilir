@@ -68,6 +68,7 @@ export function ReplaceChoreDialog({
       mode === 'replace'
         ? replacementOptions({
             ...data,
+            activeIds: data.joiningIds,
             round,
             placeId,
             studentId,
@@ -89,8 +90,7 @@ export function ReplaceChoreDialog({
     return (
       <Dialog open onClose={onClose} title={`Ganti ${name}`}>
         <Notice tone="warn">
-          {name} sudah tidak di {data.placeOf(placeId)} lagi. Kemungkinan baru saja diganti pengurus
-          lain.
+          {name} sudah tidak bertugas di sini. Kemungkinan baru saja diganti pengurus lain.
         </Notice>
         <Button onClick={onClose} className="mt-4 w-full">
           Lihat jadwal terbaru
@@ -136,7 +136,7 @@ export function ReplaceChoreDialog({
   return (
     <Dialog open onClose={onClose} title={`Ganti ${name}`}>
       <p className="-mt-3 text-ink-soft">
-        {data.placeOf(placeId)}, {formatWaDate(round.starts_on)}
+        {[data.placeOf(placeId), formatWaDate(round.starts_on)].filter(Boolean).join(', ')}
       </p>
 
       {!incidental && (

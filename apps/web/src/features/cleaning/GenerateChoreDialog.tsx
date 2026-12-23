@@ -27,15 +27,14 @@ export function GenerateChoreDialog({
   onClose: () => void;
 }) {
   const weekly = data.kind === 'weekly';
-  // CR-11: area minggu lalu menjadi isian awal. Catatan manual dilewati karena boleh tidak lengkap.
+  // CR-11: area minggu lalu menjadi isian awal, ditambah area yang baru dibuat setelahnya. Catatan
+  // manual dilewati karena boleh tidak lengkap.
   const [areas, setAreas] = useState<ReadonlySet<string>>(() => {
-    const last = new Set(
-      data.rounds
-        .filter((r) => r.algorithm_version !== 'manual')
-        .at(-1)
-        ?.slots.map((s) => s.placeId),
+    const last = data.rounds.filter((r) => r.algorithm_version !== 'manual').at(-1);
+    const used = new Set(last?.slots.map((s) => s.placeId));
+    const reused = data.activePlaces.filter(
+      (p) => used.has(p.id) || (last && Date.parse(p.created_at) > Date.parse(last.created_at)),
     );
-    const reused = data.activePlaces.filter((p) => last.has(p.id));
     return new Set((reused.length > 0 ? reused : data.activePlaces).map((p) => p.id));
   });
   const chosen = weekly ? data.activePlaces.filter((p) => areas.has(p.id)) : data.activePlaces;
@@ -54,7 +53,7 @@ export function GenerateChoreDialog({
     const seed = newSeed();
     const common = {
       dates,
-      activeStudentIds: data.activeIds,
+      activeStudentIds: data.joiningIds,
       unavailableOn: (date: string) =>
         unavailableBetween(data.periods, date, addDays(date, settings.due_days)),
       history: [...toChoreHistory(data.rounds), ...data.extraHistory],
@@ -63,6 +62,7 @@ export function GenerateChoreDialog({
     const result = weekly
       ? generateWeeklyRange({
           ...common,
+          forbidden: data.forbidden,
           places: chosen.map((p) => ({ placeId: p.id, people: p.people })),
           scrap: { placeIds: data.scrapAreaIds, history: data.scrapHistory },
         })
@@ -80,6 +80,13 @@ export function GenerateChoreDialog({
         });
     if (!result.ok) {
       const { date, needed, available } = result.error;
+      const area = 'placeId' in result.error ? String(result.error.placeId) : null;
+      if (area) {
+        setError(
+          `Pada ${formatWaDate(date)} tidak ada yang bisa ditempatkan di ${data.placeOf(area)}. Matikan area itu, atau periksa piket yang diikuti tiap orang di menu Santri.`,
+        );
+        return;
+      }
       setError(
         `Pada ${formatWaDate(date)} hanya ${available} santri yang bisa, padahal perlu ${needed}. Periksa siapa saja yang sedang izin.`,
       );
@@ -107,7 +114,7 @@ export function GenerateChoreDialog({
         </p>
         <p className="mt-1 text-ink-soft">
           {weekly
-            ? 'Semua santri yang tidak berhalangan ikut. Area, teman sekelompok, dan PJ digilir.'
+            ? 'Semua santri yang tidak berhalangan ikut. Areanya digilir, sebisanya tidak sama dengan 8 kali terakhir.'
             : `Tiap minggu ${chosen.length} santri, satu orang satu tempat. Yang paling lama belum menguras didahulukan, dan yang sedang izin dilewati.`}
         </p>
         {weekly && (

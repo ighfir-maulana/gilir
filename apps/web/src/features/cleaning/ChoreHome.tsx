@@ -82,7 +82,7 @@ export function ChoreHome({
   );
   const canCreate =
     incidental ||
-    (data.activePlaces.length > 0 && data.activeIds.length >= data.activePlaces.length);
+    (data.activePlaces.length > 0 && data.joiningIds.length >= data.activePlaces.length);
   const replacingRound = data.rounds.find((r) => r.id === replacing?.roundId);
 
   function reviewDrafts() {
@@ -125,7 +125,7 @@ export function ChoreHome({
       case 'replace':
         return {
           title: `${data.nameOf(step.studentId)} perlu diganti`,
-          body: `Berhalangan atau sudah keluar, tetapi masih terjadwal di ${data.placeOf(step.placeId)}, ${formatWaDate(step.round.starts_on)}.`,
+          body: `Berhalangan atau tidak ikut lagi, tetapi masih terjadwal ${step.placeId ? `di ${data.placeOf(step.placeId)}, ` : ''}${formatWaDate(step.round.starts_on)}.`,
           action: (
             <Button
               onClick={() =>
@@ -141,16 +141,17 @@ export function ChoreHome({
           ),
         };
       case 'adjust': {
-        const names = (key: 'removed' | 'added') =>
+        const names = (key: 'removed' | 'added' | 'misplaced') =>
           [...new Set(step.items.flatMap((i) => i.adjustment[key]))].map(data.nameOf);
-        const [removed, added] = [names('removed'), names('added')];
+        const [removed, added, misplaced] = [names('removed'), names('added'), names('misplaced')];
         return {
           title:
             step.items.length === 1
               ? `Sesuaikan jadwal ${formatWaDate(step.items[0]!.round.starts_on)}`
               : `Sesuaikan ${step.items.length} jadwal`,
           body: [
-            removed.length > 0 && `Berhalangan atau keluar: ${removed.join(', ')}.`,
+            removed.length > 0 && `Berhalangan atau tidak ikut: ${removed.join(', ')}.`,
+            misplaced.length > 0 && `Areanya tidak boleh untuk: ${misplaced.join(', ')}.`,
             added.length > 0 && `Bisa ikut tetapi belum tercantum: ${added.join(', ')}.`,
           ]
             .filter(Boolean)

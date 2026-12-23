@@ -1,10 +1,12 @@
 import { createSeededRandom, generateChore } from '@gilir/scheduler';
 import { describe, expect, it } from 'vitest';
-import type { ChoreDuty, ChoreRound } from '@/services/chores';
+import type { ChoreDuty, ChoreLimits, ChoreRound } from '@/services/chores';
 import type { Unavailability } from '@/services/api';
 import {
   adminStep,
   busyBetween,
+  forbiddenPlaces,
+  participants,
   incidentalTemplate,
   recordedHistory,
   renderIncidentalText,
@@ -39,7 +41,7 @@ const round = (
   published_by: null,
   created_by: 'x',
   created_at: '',
-  slots: people.map((studentId, i) => ({ placeId: `p${i}`, studentId, isLead: true })),
+  slots: people.map((studentId, i) => ({ placeId: `p${i}`, studentId })),
 });
 const away = (student_id: string, starts_on: string, ends_on: string | null) =>
   ({ student_id, starts_on, ends_on }) as Unavailability;
@@ -156,12 +158,8 @@ describe('renderChoreText', () => {
 });
 
 describe('bersih mingguan', () => {
-  const slot = (placeId: string, studentId: string, isLead = false) => ({
-    placeId,
-    studentId,
-    isLead,
-  });
-  const slots = [slot('p0', 'a', true), slot('p0', 'b'), slot('p1', 'c', true), slot('p1', 'd')];
+  const slot = (placeId: string, studentId: string) => ({ placeId, studentId });
+  const slots = [slot('p0', 'a'), slot('p0', 'b'), slot('p1', 'c'), slot('p1', 'd')];
   const week: ChoreRound = {
     ...round(TUESDAY, []),
     kind: 'weekly',
@@ -190,12 +188,7 @@ describe('bersih mingguan', () => {
     if (step?.kind !== 'adjust') throw new Error('seharusnya menyesuaikan');
     const { removed, added, slots: next } = step.items[0]!.adjustment;
     expect([removed, added]).toEqual([['a'], ['e']]);
-    expect(next).toEqual([
-      slot('p0', 'b', true),
-      slot('p0', 'e'),
-      slot('p1', 'c', true),
-      slot('p1', 'd'),
-    ]);
+    expect(next).toEqual([slot('p0', 'b'), slot('p0', 'e'), slot('p1', 'c'), slot('p1', 'd')]);
   });
 
   it('CR-05: orang baru tidak mendapat area yang sama di minggu-minggu berikutnya', () => {
@@ -208,43 +201,47 @@ describe('bersih mingguan', () => {
     expect(new Set(places).size).toBe(2);
   });
 
-  it('mengubah susunan tanpa pernah meninggalkan area tanpa PJ', () => {
-    const change = (c: Parameters<typeof changeWeekly>[0]['change']) =>
-      [...changeWeekly({ slots, date: TUESDAY, history: [], change: c })].sort(
-        (a, b) =>
-          a.placeId.localeCompare(b.placeId) ||
-          'dabc'.indexOf(a.studentId) - 'dabc'.indexOf(b.studentId),
-      );
-    expect(change({ type: 'swap', studentId: 'a', withId: 'd' })).toEqual([
-      slot('p0', 'd', true),
-      slot('p0', 'b'),
-      slot('p1', 'a'),
-      slot('p1', 'c', true),
-    ]);
-    expect(change({ type: 'lead', studentId: 'b' }).slice(0, 2)).toEqual([
-      slot('p0', 'a'),
-      slot('p0', 'b', true),
-    ]);
-    expect(change({ type: 'move', studentId: 'a', placeId: 'p1' })).toEqual([
-      slot('p0', 'b', true),
-      slot('p1', 'd'),
-      slot('p1', 'a'),
-      slot('p1', 'c', true),
-    ]);
-    expect(change({ type: 'remove', studentId: 'c' })).toEqual([
-      ...slots.slice(0, 2),
-      slot('p1', 'd', true),
-    ]);
+  it('CR-13: pengawas dikeluarkan, dan yang areanya terlarang dipindahkan', () => {
+    const limits = [
+      { student_id: 'b', skip_kinds: ['weekly'], avoid_places: [], updated_at: '' },
+      { student_id: 'c', skip_kinds: [], avoid_places: ['p1'], updated_at: '' },
+    ] satisfies ChoreLimits[];
+    const activeIds = participants(['a', 'b', 'c', 'd'], limits, 'weekly');
+    expect(activeIds).toEqual(['a', 'c', 'd']);
+    expect(participants(['b'], limits, 'bathroom')).toEqual(['b']);
+    const [step] = steps({ activeIds, forbidden: forbiddenPlaces(limits) });
+    if (step?.kind !== 'adjust') throw new Error('seharusnya menyesuaikan');
+    const { removed, added, misplaced, slots: next } = step.items[0]!.adjustment;
+    expect([removed, added, misplaced]).toEqual([['b'], [], ['c']]);
+    expect(next).toEqual([slot('p0', 'a'), slot('p0', 'c'), slot('p1', 'd')]);
   });
 
-  it('menulis pengumuman per area dengan PJ tebal di atas', () => {
+  it('CR-13: yang tidak boleh di semua area minggu ini tidak terus ditawarkan', () => {
+    const forbidden = new Map([['e', new Set(['p0', 'p1'])]]);
+    expect(steps({ activeIds: ['a', 'b', 'c', 'd', 'e'], forbidden })).toEqual([]);
+  });
+
+  it('menukar, memindah, dan mengeluarkan orang', () => {
+    expect(changeWeekly(slots, { type: 'swap', studentId: 'a', withId: 'd' })).toEqual([
+      slot('p0', 'd'),
+      slot('p0', 'b'),
+      slot('p1', 'c'),
+      slot('p1', 'a'),
+    ]);
+    expect(changeWeekly(slots, { type: 'move', studentId: 'a', placeId: 'p1' })[0]).toEqual(
+      slot('p1', 'a'),
+    );
+    expect(changeWeekly(slots, { type: 'remove', studentId: 'c' })).toHaveLength(3);
+  });
+
+  it('menulis pengumuman per area', () => {
     const message = {
       starts_on: TUESDAY,
       areas: [{ name: 'Tangga', note: 'Bawa kain', people: ['Ahmad', 'Budi'] }],
     };
     expect(missingPlaceholders(WEEKLY_TEMPLATE.starter, WEEKLY_TEMPLATE)).toEqual([]);
     expect(renderWeeklyText(WEEKLY_TEMPLATE.starter, [message])).toContain(
-      'Selasa 22 Desember 2026\n\n*Tangga:*\nBawa kain\n*Ahmad*\nBudi\n\n',
+      'Selasa 22 Desember 2026\n\n*Tangga:*\nBawa kain\nAhmad\nBudi\n\n',
     );
     expect(renderWeeklyText('x', [message, message])).not.toContain('Bawa kain');
   });
@@ -300,6 +297,13 @@ describe('tandon dan rosok', () => {
         areas: [{ name: 'Tandon 1', people: ['Ahmad', 'Budi'] }],
       }),
     ).toContain('*PIKET TANDON*\nSelasa 22 Desember 2026\n\n*Tandon 1:*\nAhmad\nBudi\n');
+    // Rosok tidak memakai tempat.
+    expect(
+      renderIncidentalText(incidentalTemplate('scrap').starter, {
+        starts_on: TUESDAY,
+        areas: [{ name: '', people: ['Ahmad', 'Budi'] }],
+      }),
+    ).toContain('*PIKET ROSOK*\nSelasa 22 Desember 2026\n\nAhmad\nBudi\n');
   });
 });
 
@@ -310,10 +314,9 @@ describe('catatan per orang', () => {
       student_id: 'b',
       done_on: '2026-12-15',
       place_id: null,
-      is_lead: false,
     } as ChoreDuty;
     const history = recordedHistory([duty]);
-    expect(history).toEqual([{ date: '2026-12-15', placeId: '', studentId: 'b', isLead: false }]);
+    expect(history).toEqual([{ date: '2026-12-15', placeId: '', studentId: 'b' }]);
     const result = generateChore({
       date: TUESDAY,
       placeIds: ['p1'],

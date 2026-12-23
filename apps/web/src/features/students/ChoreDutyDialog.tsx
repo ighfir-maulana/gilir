@@ -3,7 +3,7 @@ import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice, SelectField } from '@/components/ui';
 import { KINDS } from '@/features/cleaning/ChoreTabs';
 import { PlaceField } from '@/features/cleaning/PlaceField';
-import { choreTitle, isIncidental } from '@/lib/chores';
+import { choreTitle, hasPlaces, isIncidental } from '@/lib/chores';
 import { addDays, formatWaDate, todayWib } from '@/lib/dates';
 import type { Student } from '@/services/api';
 import {
@@ -75,7 +75,6 @@ export function ChoreDutyDialog({
           date: String(form.get('date')),
           placeId: incidental ? null : placeId || null,
           placeName: incidental ? placeName.trim() || null : null,
-          isLead: form.get('lead') === 'on',
           reason: duty ? reason : '',
         }),
       duty ? 'Catatan piket diperbarui.' : `Piket ${student.nickname} dicatat.`,
@@ -160,7 +159,7 @@ export function ChoreDutyDialog({
           defaultValue={duty?.done_on}
           required
         />
-        {incidental ? (
+        {!hasPlaces(kind) ? null : incidental ? (
           <PlaceField
             places={options}
             value={placeName}
@@ -181,17 +180,6 @@ export function ChoreDutyDialog({
               </option>
             ))}
           </SelectField>
-        )}
-        {kind === 'weekly' && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              name="lead"
-              defaultChecked={duty?.is_lead ?? false}
-              className="size-5 shrink-0 accent-daun"
-            />
-            <span className="font-semibold">Menjadi PJ</span>
-          </label>
         )}
         {duty && reasonField}
         {error && <Notice tone="danger">{error}</Notice>}

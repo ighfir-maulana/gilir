@@ -1,9 +1,17 @@
 import { useMemo } from 'react';
-import { busyBetween, isOverdue, recordedHistory, toChoreHistory } from '@/lib/chores';
+import {
+  busyBetween,
+  forbiddenPlaces,
+  isOverdue,
+  participants,
+  recordedHistory,
+  toChoreHistory,
+} from '@/lib/chores';
 import { nowWib, todayWib } from '@/lib/dates';
 import type { ChoreKind } from '@/services/chores';
 import {
   useChoreDuties,
+  useChoreLimits,
   useChorePlaces,
   useChoreRounds,
   useChoreSettings,
@@ -19,7 +27,8 @@ export function useChoreData(kind: ChoreKind) {
   const places = useChorePlaces();
   const rounds = useChoreRounds();
   const duties = useChoreDuties();
-  const queries = [students, periods, settings, places, rounds, duties];
+  const limits = useChoreLimits();
+  const queries = [students, periods, settings, places, rounds, duties, limits];
 
   const now = nowWib();
 
@@ -37,17 +46,22 @@ export function useChoreData(kind: ChoreKind) {
         slots: [...r.slots].sort(
           (a, b) =>
             (placeOrder.get(a.placeId) ?? 0) - (placeOrder.get(b.placeId) ?? 0) ||
-            Number(b.isLead) - Number(a.isLead) ||
             (names.get(a.studentId) ?? '').localeCompare(names.get(b.studentId) ?? '', 'id'),
         ),
       }));
     const recorded = (k: ChoreKind) =>
       recordedHistory((duties.data ?? []).filter((d) => d.kind === k));
     const scrapAreaIds = new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id));
+    const activeIds = (students.data ?? []).filter((s) => s.status === 'active').map((s) => s.id);
     return {
-      activeIds: (students.data ?? []).filter((s) => s.status === 'active').map((s) => s.id),
+      /** Semua santri aktif, untuk mencocokkan nama. */
+      activeIds,
+      /** Yang ikut dibagi di jenis piket ini. */
+      joiningIds: participants(activeIds, limits.data ?? [], kind),
+      forbidden: forbiddenPlaces(limits.data ?? []),
       nameOf: (id: string) => names.get(id) ?? 'Santri tidak dikenal',
-      placeOf: (id: string) => placeNames.get(id) ?? 'Tempat tidak dikenal',
+      /** Kosong untuk rosok, yang tidak memakai tempat. */
+      placeOf: (id: string) => (id ? (placeNames.get(id) ?? 'Tempat tidak dikenal') : ''),
       activePlaces: ownPlaces.filter((p) => p.is_active),
       places: ownPlaces,
       rounds: allRounds.filter((r) => r.kind === kind),
@@ -72,7 +86,7 @@ export function useChoreData(kind: ChoreKind) {
       busyBetween: (from: string, to: string) =>
         busyBetween(allRounds, duties.data ?? [], kind, from, to),
     };
-  }, [students.data, places.data, rounds.data, duties.data, now, kind]);
+  }, [students.data, places.data, rounds.data, duties.data, limits.data, now, kind]);
 
   return {
     kind,

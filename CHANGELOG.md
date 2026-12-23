@@ -9,9 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Filter students by turn (upcoming, done, never) and by shift.
 - Staff sections: security and cleaning. Each section sees only its own schedules, staff, and change log; students and absences are shared.
 - Weekly bathroom cleaning for the cleaning section: places, start day and deadline, fair division for up to eight weeks, review and publish, swapping turns or places, WhatsApp text, history, and corrections.
-- Weekly all-hands cleaning: areas with usual size and notes, one leader per area with a separate leader rotation, one-tap adjustment when someone is absent or joins, and manual swaps.
-- On-demand water tank and scrap duties: staff enter the date, places, and number of people, and the app picks from each duty's own queue. A weekly area can be marked as scrap duty and shares that queue.
+- Weekly all-hands cleaning: areas with usual size and notes that admins can add, edit, and delete, no repeat of a person's last eight areas where possible, one-tap adjustment when someone is absent or joins, and manual swaps.
+- On-demand water tank and scrap duties: staff enter the date and number of people (and the places, for water tanks), and the app picks from each duty's own queue. A weekly area can be marked as scrap duty and shares that queue.
 - Cleaning admins can add, change, and delete a person's past duties from the Students page.
+- Cleaning admins can set which duties a person skips and which weekly areas they must not be given. The reason is never stored.
 
 ### Changed
 

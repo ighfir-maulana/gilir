@@ -2,7 +2,7 @@ import { minCostMatching } from './matching';
 import type { NightDate, Result } from './types';
 
 /** Berubah setiap kali hasil pembagian bisa berbeda untuk masukan yang sama. */
-export const CHORE_ALGORITHM_VERSION = '1.1.0';
+export const CHORE_ALGORITHM_VERSION = '1.2.0';
 
 /** CR-05: tempat yang sama tidak berulang dalam sekian giliran terakhir orang itu. */
 export const PLACE_LOOKBACK = 2;
@@ -95,10 +95,18 @@ export function shuffle<T>(items: readonly T[], random: () => number): T[] {
   return out;
 }
 
-/** Hindari tempat yang baru dikerjakan; setelah itu pilih yang paling jarang ia kerjakan. */
-export function placeCost(record: ChoreRecord, placeId: string): number {
-  const recent = record.places.slice(0, PLACE_LOOKBACK).includes(placeId);
-  return (recent ? 10_000 : 0) + record.places.filter((p) => p === placeId).length;
+const REPEAT_COST = 10_000;
+
+/**
+ * Hindari tempat yang baru dikerjakan; setelah itu pilih yang paling jarang ia kerjakan. Kalau
+ * pengulangan tidak terhindarkan, yang paling lama berlalu paling murah.
+ */
+export function placeCost(record: ChoreRecord, placeId: string, lookback = PLACE_LOOKBACK): number {
+  const last = record.places.slice(0, lookback).indexOf(placeId);
+  return (
+    (last < 0 ? 0 : REPEAT_COST * (lookback - last)) +
+    record.places.filter((p) => p === placeId).length
+  );
 }
 
 /** Memilih siapa yang bertugas menurut antrean, lalu membagi tempatnya. */

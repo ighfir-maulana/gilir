@@ -1,4 +1,5 @@
 import type { Shift } from '@gilir/scheduler';
+import { choiceLabel } from '../../components/choice';
 import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice } from '@/components/ui';
@@ -123,10 +124,7 @@ export function DutyDialog({
           <legend className="text-sm font-semibold">Shift</legend>
           <div className="mt-1 grid grid-cols-3 gap-2">
             {SHIFTS.map((s) => (
-              <label
-                key={s}
-                className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-control font-semibold has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"
-              >
+              <label key={s} className={choiceLabel}>
                 <input
                   type="radio"
                   name="shift"

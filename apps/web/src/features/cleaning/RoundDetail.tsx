@@ -97,7 +97,7 @@ export function RoundDetail({
           </Button>
         )}
         {canDelete && (
-          <Button variant="quiet" onClick={() => setDeleting(true)}>
+          <Button variant="danger" onClick={() => setDeleting(true)}>
             <Trash2 className="size-4" aria-hidden />
             {isDraft ? 'Hapus rancangan ini' : 'Hapus jadwal ini'}
           </Button>

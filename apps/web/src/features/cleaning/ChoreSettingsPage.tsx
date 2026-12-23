@@ -210,12 +210,7 @@ function PlaceSection({ kind, places }: { kind: ChoreKind; places: readonly Chor
           )}
           {error && <Notice tone="danger">{error}</Notice>}
         </div>
-        <Button
-          type="submit"
-          variant="secondary"
-          className="mt-2"
-          disabled={fresh.length === 0 || add.isPending}
-        >
+        <Button type="submit" className="mt-2" disabled={fresh.length === 0 || add.isPending}>
           {fresh.length > 0 ? `Tambahkan ${fresh.length} tempat` : 'Tambahkan'}
         </Button>
       </form>
@@ -355,12 +350,7 @@ function TimeSection({ settings, today }: { settings: ChoreSettings; today: stri
             <Notice tone="danger">{error}</Notice>
           </div>
         )}
-        <Button
-          type="submit"
-          variant="secondary"
-          className="mt-3"
-          disabled={!changed || save.isPending}
-        >
+        <Button type="submit" className="mt-3" disabled={!changed || save.isPending}>
           Simpan waktu
         </Button>
         <p className="mt-2 text-sm text-ink-soft">Berlaku untuk jadwal yang dibuat setelah ini.</p>

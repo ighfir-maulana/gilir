@@ -35,7 +35,7 @@ export function WeeklyTable({
                     <button
                       type="button"
                       onClick={() => onPick(id)}
-                      className="min-h-11 rounded-lg border border-control bg-paper px-3 hover:border-ink"
+                      className="min-h-11 rounded-lg border border-control bg-paper px-3 transition-colors hover:border-daun hover:bg-daun/5"
                     >
                       <span className="sr-only">Ubah </span>
                       {label}

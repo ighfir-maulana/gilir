@@ -44,8 +44,18 @@
     color: var(--color-ink-soft);
     opacity: 1;
   }
-  summary {
+  /* Tailwind v4 tidak memberi pointer pada tombol. Semua yang bisa diklik diatur di sini. */
+  button,
+  summary,
+  select,
+  a[href],
+  label:has(input[type='checkbox'], input[type='radio']),
+  input:is([type='checkbox'], [type='radio']),
+  ::-webkit-calendar-picker-indicator {
     cursor: pointer;
+  }
+  :is(button, select, input):disabled {
+    cursor: not-allowed;
   }
   [lang='ar'] {
     font-family: var(--font-arabic);

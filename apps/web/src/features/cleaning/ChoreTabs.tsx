@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { choiceButton } from '../../components/choice';
 import { choreTitle } from '@/lib/chores';
 import type { ChoreKind } from '@/services/chores';
 import { useChoreSettings } from '@/services/queries';
@@ -41,7 +42,7 @@ export function ChoreTabs({
           type="button"
           aria-pressed={kind === k}
           onClick={() => onChange(k)}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-1.5 font-semibold sm:px-5 ${kind === k ? 'border-ink bg-ink text-white' : 'border-control bg-paper'}`}
+          className={`${choiceButton(kind === k)} py-1.5 sm:px-5`}
         >
           {choreTitle(k, settings.data?.find((x) => x.kind === k)?.start_weekday, 'tab')}
           {tasks && tasks[k] > 0 && (

@@ -93,7 +93,7 @@ export function TemplateEditor({
                   key={p}
                   type="button"
                   onClick={() => insert(p)}
-                  className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${missing.includes(p) ? 'border-warn bg-warn-bg text-warn' : 'border-control bg-paper'}`}
+                  className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${missing.includes(p) ? 'border-warn bg-warn-bg text-warn' : 'border-control bg-paper hover:border-daun hover:bg-daun/5'}`}
                 >
                   + {label}
                 </button>

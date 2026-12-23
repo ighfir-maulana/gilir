@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { choiceLabel } from '../../components/choice';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice, SelectField } from '@/components/ui';
 import { KINDS } from '@/features/cleaning/ChoreTabs';
@@ -135,10 +136,7 @@ export function ChoreDutyDialog({
           <legend className="text-sm font-semibold">Jenis piket</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {KINDS.map((k) => (
-              <label
-                key={k}
-                className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-control px-2 text-center font-semibold has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"
-              >
+              <label key={k} className={choiceLabel}>
                 <input
                   type="radio"
                   name="kind"

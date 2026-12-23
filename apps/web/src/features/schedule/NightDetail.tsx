@@ -111,7 +111,7 @@ export function NightDetail({
           {editing ? 'Selesai mengganti' : 'Ganti santri'}
         </Button>
         {night.night_date >= ctx.today && (
-          <Button variant="quiet" onClick={() => setConfirming(true)}>
+          <Button variant={isDraft ? 'danger' : 'quiet'} onClick={() => setConfirming(true)}>
             {isDraft ? (
               <Trash2 className="size-4" aria-hidden />
             ) : (

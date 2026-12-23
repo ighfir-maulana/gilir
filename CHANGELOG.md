@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The sign-in page, browser title, and invitation text use the app name, Gilir, because more than one section signs in there.
+- Buttons look the same everywhere: green for the main action and the selected option, red for deleting. Everything clickable shows a pointer.
 
 ### Fixed
 

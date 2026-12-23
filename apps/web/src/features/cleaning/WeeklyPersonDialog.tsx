@@ -1,4 +1,5 @@
 import { isRecentArea } from '@gilir/scheduler';
+import { choiceButton } from '../../components/choice';
 import { useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Notice, SelectField } from '@/components/ui';
@@ -139,7 +140,7 @@ export function WeeklyPersonDialog({
             type="button"
             aria-pressed={mode === value}
             onClick={() => changeMode(value)}
-            className={`min-h-11 rounded-lg border px-2 font-semibold ${mode === value ? 'border-ink bg-ink text-white' : 'border-control bg-paper'}`}
+            className={choiceButton(mode === value)}
           >
             {label}
           </button>

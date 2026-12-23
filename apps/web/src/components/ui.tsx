@@ -14,9 +14,11 @@ type Variant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 const variants: Record<Variant, string> = {
   primary: 'bg-daun text-white hover:bg-daun-strong disabled:bg-daun/50',
-  secondary: 'bg-paper text-ink border border-control hover:border-ink disabled:text-ink-soft/60',
+  secondary:
+    'bg-paper text-ink border border-control hover:border-daun hover:bg-daun/5 disabled:border-line disabled:bg-paper disabled:text-ink-soft/60',
   quiet: 'text-daun hover:bg-daun/10 disabled:text-ink-soft/60',
-  danger: 'bg-paper text-danger border border-danger/40 hover:bg-danger-bg',
+  danger:
+    'bg-paper text-danger border border-danger/40 hover:bg-danger-bg disabled:bg-paper disabled:opacity-60',
 };
 
 export function Button({
@@ -204,7 +206,7 @@ export function PasswordField({
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-daun"
+          className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-daun hover:underline"
         >
           {visible ? 'Sembunyikan' : 'Lihat'}
           <span className="sr-only"> kata sandi</span>

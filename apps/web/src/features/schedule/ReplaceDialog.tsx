@@ -1,4 +1,5 @@
 import { validateNight, type NightSlot } from '@gilir/scheduler';
+import { choiceButton } from '../../components/choice';
 import { useMemo, useState } from 'react';
 import { Button, Dialog, Notice } from '@/components/ui';
 import { useToast } from '@/components/Toast';
@@ -214,7 +215,7 @@ export function ReplaceDialog({
             type="button"
             aria-pressed={mode === value}
             onClick={() => changeMode(value)}
-            className={`min-h-11 rounded-lg border px-2 font-semibold ${mode === value ? 'border-ink bg-ink text-white' : 'border-control bg-paper'}`}
+            className={choiceButton(mode === value)}
           >
             {label}
           </button>

@@ -7,6 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Filter students by turn (upcoming, done, never) and by shift.
+- Staff sections: security and cleaning. Each section sees only its own schedules, staff, and change log; students and absences are shared.
+- Weekly bathroom cleaning for the cleaning section: places, start day and deadline, fair division for up to eight weeks, review and publish, swapping turns or places, WhatsApp text, history, and corrections.
+- Weekly all-hands cleaning: areas with usual size and notes, one leader per area with a separate leader rotation, one-tap adjustment when someone is absent or joins, and manual swaps.
+- On-demand water tank and scrap duties: staff enter the date, places, and number of people, and the app picks from each duty's own queue. A weekly area can be marked as scrap duty and shares that queue.
+
+### Changed
+
+- The sign-in page, browser title, and invitation text use the app name, Gilir, because more than one section signs in there.
+
+### Fixed
+
+- Loaded data is cleared when a different account signs in on the same device.
 
 ## [0.1.0] - 2026-12-22
 

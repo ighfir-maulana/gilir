@@ -11,15 +11,19 @@ values
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '22222222-2222-2222-2222-222222222222', 'authenticated',
    'authenticated', 'operator@gilir.test', extensions.crypt('OperatorLokal123', extensions.gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '44444444-4444-4444-4444-444444444444', 'authenticated',
+   'authenticated', 'kebersihan@gilir.test', extensions.crypt('AdminLokal123', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
 
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, created_at, updated_at, last_sign_in_at)
 select gen_random_uuid(), id, id::text, jsonb_build_object('sub', id::text, 'email', email), 'email', now(), now(), now()
 from auth.users where email like '%@gilir.test';
 
-insert into public.staff (user_id, full_name, role) values
-  ('11111111-1111-1111-1111-111111111111', 'Admin Lokal', 'admin'),
-  ('22222222-2222-2222-2222-222222222222', 'Operator Lokal', 'operator');
+insert into public.staff (user_id, full_name, role, section) values
+  ('11111111-1111-1111-1111-111111111111', 'Admin Lokal', 'admin', 'security'),
+  ('22222222-2222-2222-2222-222222222222', 'Operator Lokal', 'operator', 'security'),
+  ('44444444-4444-4444-4444-444444444444', 'Admin Kebersihan Lokal', 'admin', 'cleaning');
 
 insert into public.students (nickname)
 select 'Santri ' || lpad(n::text, 2, '0') from generate_series(1, 38) n;

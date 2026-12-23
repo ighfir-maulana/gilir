@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Dialog, Field, Notice } from '@/components/ui';
+import { Button, Dialog, Field, Notice, SelectField } from '@/components/ui';
 import { buildAccessUrl } from '@/lib/accessLink';
-import { inviteStaff, type StaffMember, type StaffRole } from '@/services/api';
-import { useInvalidatingMutation } from '@/services/queries';
+import { useSignedIn } from '@/features/auth/AuthProvider';
+import { SECTION_LABEL } from '@/lib/sections';
+import { inviteStaff, type StaffMember, type StaffRole, type StaffSection } from '@/services/api';
+import { useInvalidatingMutation, useManageableSections } from '@/services/queries';
 import type { IssuedLink } from './AccessLinkDialog';
 
 const ROLES: readonly { value: StaffRole; label: string; body: string }[] = [
@@ -11,7 +13,11 @@ const ROLES: readonly { value: StaffRole; label: string; body: string }[] = [
     label: 'Admin',
     body: 'Bisa semuanya, termasuk mengubah teks WA dan mengatur pengurus.',
   },
-  { value: 'operator', label: 'Operator', body: 'Mengatur jadwal dan santri saja.' },
+  {
+    value: 'operator',
+    label: 'Operator',
+    body: 'Mengatur jadwal dan izin, tanpa teks WA dan pengurus.',
+  },
 ];
 
 export function AddStaffDialog({
@@ -25,6 +31,8 @@ export function AddStaffDialog({
   onClose: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const { section: mySection } = useSignedIn();
+  const sections = useManageableSections().data ?? [mySection];
   const invite = useInvalidatingMutation(inviteStaff);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,6 +43,7 @@ export function AddStaffDialog({
       full_name: String(form.get('full_name')).trim(),
       email: String(form.get('email')).trim().toLowerCase(),
       role: String(form.get('role')) as StaffRole,
+      section: (form.get('section') as StaffSection | null) ?? mySection,
     };
     try {
       const access = await invite.mutateAsync(input);
@@ -68,6 +77,16 @@ export function AddStaffDialog({
           hint="Dipakai untuk masuk. Satu email untuk satu orang, jangan berbagi akun."
           required
         />
+        {/* Muncul hanya selama sie lain belum punya admin yang pernah masuk. */}
+        {sections.length > 1 && (
+          <SelectField label="Sie" name="section" defaultValue={former?.section ?? mySection}>
+            {sections.map((s) => (
+              <option key={s} value={s}>
+                {SECTION_LABEL[s]}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <fieldset>
           <legend className="text-sm font-semibold">Tugasnya</legend>
           <div className="mt-1 space-y-2">

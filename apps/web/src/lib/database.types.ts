@@ -70,6 +70,48 @@ type AuditRow = {
   reason: string | null;
   created_at: string;
 };
+type ChoreSettingsRow = {
+  kind: Database['public']['Enums']['chore_kind'];
+  start_weekday: number;
+  due_days: number;
+  due_time: string;
+  template: string | null;
+  updated_by: string | null;
+  updated_at: string;
+};
+type ChorePlaceRow = {
+  id: string;
+  kind: Database['public']['Enums']['chore_kind'];
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  people: number;
+  note: string | null;
+  is_scrap: boolean;
+  created_at: string;
+  updated_at: string;
+};
+type ChoreRoundRow = {
+  id: string;
+  kind: Database['public']['Enums']['chore_kind'];
+  starts_on: string;
+  due_on: string;
+  due_time: string;
+  status: Database['public']['Enums']['schedule_status'];
+  seed: number | null;
+  algorithm_version: string;
+  revision: string;
+  published_at: string | null;
+  published_by: string | null;
+  created_by: string;
+  created_at: string;
+};
+type ChoreAssignmentRow = {
+  round_id: string;
+  place_id: string;
+  student_id: string;
+  is_lead: boolean;
+};
 type StudentStatsRow = {
   student_id: string;
   total_duties: number;
@@ -150,6 +192,40 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      chore_settings: {
+        Row: Row<ChoreSettingsRow>;
+        Insert: never;
+        Update: Partial<
+          Pick<ChoreSettingsRow, 'start_weekday' | 'due_days' | 'due_time' | 'template'>
+        >;
+        Relationships: [];
+      };
+      chore_places: {
+        Row: Row<ChorePlaceRow>;
+        Insert: Pick<ChorePlaceRow, 'kind' | 'name' | 'sort_order' | 'people'> & {
+          note?: string | null;
+          is_scrap?: boolean;
+        };
+        Update: Partial<
+          Pick<ChorePlaceRow, 'name' | 'sort_order' | 'is_active' | 'people' | 'note' | 'is_scrap'>
+        >;
+        Relationships: [];
+      };
+      chore_rounds: { Row: Row<ChoreRoundRow>; Insert: never; Update: never; Relationships: [] };
+      chore_assignments: {
+        Row: Row<ChoreAssignmentRow>;
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: 'chore_assignments_round_id_fkey';
+            columns: ['round_id'];
+            isOneToOne: false;
+            referencedRelation: 'chore_rounds';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_log: { Row: Row<AuditRow>; Insert: never; Update: never; Relationships: [] };
     };
     Views: {
@@ -173,6 +249,7 @@ export interface Database {
           p_email: string;
           p_full_name: string;
           p_role: Database['public']['Enums']['staff_role'];
+          p_section?: Database['public']['Enums']['staff_section'] | null;
         };
         Returns: string;
       };
@@ -192,12 +269,45 @@ export interface Database {
         Returns: undefined;
       };
       save_wa_template: { Args: { p_body: string; p_seen: string | null }; Returns: undefined };
+      save_chore_drafts: {
+        Args: { p_kind: Database['public']['Enums']['chore_kind']; p_rounds: Json };
+        Returns: undefined;
+      };
+      publish_chore_rounds: {
+        Args: { p_rounds: string[]; p_revisions: string[] };
+        Returns: undefined;
+      };
+      replace_in_chore: {
+        Args: {
+          p_round: string;
+          p_place: string;
+          p_student: string;
+          p_reason: string;
+          p_revision: string;
+          p_later_round: string | null;
+          p_later_revision: string | null;
+        };
+        Returns: undefined;
+      };
+      revise_chore_round: {
+        Args: { p_round: string; p_slots: Json; p_reason: string; p_revision: string };
+        Returns: undefined;
+      };
+      delete_chore_round: {
+        Args: { p_round: string; p_reason: string; p_revision: string };
+        Returns: undefined;
+      };
+      record_past_chore: {
+        Args: { p_kind: Database['public']['Enums']['chore_kind']; p_date: string; p_slots: Json };
+        Returns: undefined;
+      };
       list_staff: {
         Args: Record<string, never>;
         Returns: {
           user_id: string;
           full_name: string;
           role: Database['public']['Enums']['staff_role'];
+          section: Database['public']['Enums']['staff_section'];
           is_active: boolean;
           email: string;
           last_sign_in_at: string | null;
@@ -207,6 +317,14 @@ export interface Database {
         Args: Record<string, never>;
         Returns: Database['public']['Enums']['staff_role'] | null;
       };
+      current_staff_section: {
+        Args: Record<string, never>;
+        Returns: Database['public']['Enums']['staff_section'] | null;
+      };
+      manageable_sections: {
+        Args: Record<string, never>;
+        Returns: Database['public']['Enums']['staff_section'][];
+      };
       today_wib: { Args: Record<string, never>; Returns: string };
     };
     Enums: {
@@ -214,6 +332,8 @@ export interface Database {
       unavail_kind: 'izin' | 'cuti' | 'sakit';
       schedule_status: 'draft' | 'published';
       staff_role: 'admin' | 'operator';
+      chore_kind: 'bathroom' | 'weekly' | 'tank' | 'scrap';
+      staff_section: 'security' | 'cleaning';
     };
     CompositeTypes: Record<string, never>;
   };

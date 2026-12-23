@@ -1,11 +1,16 @@
 import { ChevronRight, Plus } from 'lucide-react';
+import type { ChoreKind } from '@/services/chores';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { SHIFTS } from '@gilir/scheduler';
+import { choreRecord, SHIFTS } from '@gilir/scheduler';
+import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
+import { toChoreHistory } from '@/lib/chores';
 import { addDays, formatShortDate, todayWib } from '@/lib/dates';
 import { unavailableOn, type Student } from '@/services/api';
 import {
+  useChorePlaces,
+  useChoreRounds,
   useManualDuties,
   useNights,
   useStats,
@@ -33,20 +38,72 @@ const TURNS: { value: DutyFilter['turn']; label: string }[] = [
   { value: 'never', label: 'Belum pernah jaga' },
 ];
 
+/** Keterangan jaga malam dan tombol ubah santri hanya untuk sie ketertiban (ADR 0005). */
 export function StudentsPage() {
+  const { isSecurity } = useSignedIn();
   const students = useStudents();
-  const stats = useStats();
+  const stats = useStats(isSecurity);
   const periods = useUnavailabilities();
   const [filter, setFilter] = useState<Filter>('active');
   const [query, setQuery] = useState('');
   const [duty, setDuty] = useState<DutyFilter>(NO_FILTER);
   const [editing, setEditing] = useState<Student | null>(null);
   const [params, setParams] = useSearchParams();
-  const adding = params.has('tambah');
+  const adding = isSecurity && params.has('tambah');
   const today = todayWib();
   // Rentang yang sama dengan Beranda, sehingga datanya dipakai bersama.
-  const nights = useNights(addDays(today, -HISTORY_DAYS), addDays(today, UPCOMING_DAYS));
-  const manual = useManualDuties();
+  const nights = useNights(
+    addDays(today, -HISTORY_DAYS),
+    addDays(today, UPCOMING_DAYS),
+    isSecurity,
+  );
+  const manual = useManualDuties(isSecurity);
+  const places = useChorePlaces(!isSecurity);
+  const rounds = useChoreRounds(!isSecurity);
+  const chores = useMemo(() => {
+    const placeOf = new Map((places.data ?? []).map((p) => [p.id, p.name]));
+    const published = (rounds.data ?? []).filter((r) => r.status === 'published');
+    const historyOf = (kind: ChoreKind) => toChoreHistory(published.filter((x) => x.kind === kind));
+    return {
+      placeOf,
+      published,
+      bathroom: historyOf('bathroom'),
+      weekly: historyOf('weekly'),
+      tank: historyOf('tank'),
+      scrap: historyOf('scrap'),
+      scrapAreas: new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id)),
+    };
+  }, [places.data, rounds.data]);
+  /** Keterangan di bawah nama untuk sie kebersihan. */
+  const choreText = (id: string) => {
+    const kuras = choreRecord(chores.bathroom, id, '9999-12-31');
+    const when = (record: typeof kuras) =>
+      `${formatShortDate(record.lastDate!)} di ${chores.placeOf.get(record.places[0]!)}`;
+    const parts = [
+      !kuras.lastDate
+        ? 'Belum pernah menguras.'
+        : kuras.lastDate >= today
+          ? `Akan menguras ${when(kuras)}, giliran ke-${kuras.total}.`
+          : `Sudah menguras ${kuras.total} kali, terakhir ${when(kuras)}.`,
+    ];
+    const weekly = chores.weekly
+      .filter((h) => h.studentId === id)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const next = weekly.find((h) => h.date >= today) ?? weekly.at(-1);
+    if (next) {
+      const led = weekly.filter((h) => h.isLead && h.date < today).length;
+      parts.push(
+        `Bersih-bersih ${formatShortDate(next.date)} di ${chores.placeOf.get(next.placeId)}${next.isLead ? ' sebagai PJ' : ''}. ${led > 0 ? `Sudah ${led} kali` : 'Belum pernah'} jadi PJ.`,
+      );
+    }
+    const tank = choreRecord(chores.tank, id, '9999-12-31').total;
+    const scrap =
+      choreRecord(chores.scrap, id, '9999-12-31').total +
+      chores.weekly.filter((h) => h.studentId === id && chores.scrapAreas.has(h.placeId)).length;
+    if (tank > 0) parts.push(`Tandon ${tank} kali.`);
+    if (scrap > 0) parts.push(`Rosok ${scrap} kali.`);
+    return parts.join(' ');
+  };
 
   const rows = useMemo(() => {
     const away = unavailableOn(periods.data ?? [], today);
@@ -75,8 +132,9 @@ export function StudentsPage() {
     });
   }, [students.data, stats.data, periods.data, today]);
 
-  if (students.isLoading || stats.isLoading || periods.isLoading) return <Loading />;
-  const error = students.error ?? stats.error ?? periods.error;
+  const queries = [students, stats, periods, places, rounds];
+  if (queries.some((q) => q.isLoading)) return <Loading />;
+  const error = queries.find((q) => q.error)?.error;
   if (error) return <Notice tone="danger">{error.message}</Notice>;
 
   const counts = Object.fromEntries(
@@ -100,9 +158,11 @@ export function StudentsPage() {
     <>
       <PageTitle
         action={
-          <Button onClick={() => setParams({ tambah: '1' })}>
-            <Plus className="size-4" aria-hidden /> Tambah santri
-          </Button>
+          isSecurity && (
+            <Button onClick={() => setParams({ tambah: '1' })}>
+              <Plus className="size-4" aria-hidden /> Tambah santri
+            </Button>
+          )
         }
       >
         Santri
@@ -121,7 +181,8 @@ export function StudentsPage() {
             onClick={() => setFilter(f.value)}
             className={`-mb-px min-h-11 border-b-2 ${filter === f.value ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}
           >
-            {f.label} <span className="font-normal tabular-nums">{counts[f.value]}</span>
+            {f.value === 'away' && !isSecurity ? 'Berhalangan' : f.label}{' '}
+            <span className="font-normal tabular-nums">{counts[f.value]}</span>
           </button>
         ))}
       </div>
@@ -135,33 +196,35 @@ export function StudentsPage() {
         className="mt-4 block min-h-11 w-full rounded-lg border border-control bg-paper px-3 text-base"
       />
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <SelectField
-          label="Giliran"
-          value={duty.turn}
-          onChange={(e) => setDuty({ ...duty, turn: e.target.value as DutyFilter['turn'] })}
-        >
-          {TURNS.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Shift"
-          value={duty.shift}
-          onChange={(e) =>
-            setDuty({ ...duty, shift: SHIFTS.find((s) => String(s) === e.target.value) ?? 'all' })
-          }
-        >
-          <option value="all">Semua</option>
-          {SHIFTS.map((s) => (
-            <option key={s} value={s}>
-              Shift {s}
-            </option>
-          ))}
-        </SelectField>
-      </div>
+      {isSecurity && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <SelectField
+            label="Giliran"
+            value={duty.turn}
+            onChange={(e) => setDuty({ ...duty, turn: e.target.value as DutyFilter['turn'] })}
+          >
+            {TURNS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Shift"
+            value={duty.shift}
+            onChange={(e) =>
+              setDuty({ ...duty, shift: SHIFTS.find((s) => String(s) === e.target.value) ?? 'all' })
+            }
+          >
+            <option value="all">Semua</option>
+            {SHIFTS.map((s) => (
+              <option key={s} value={s}>
+                Shift {s}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
 
       {/* Wadahnya selalu ada supaya pembaca layar mengumumkan perubahan jumlah. */}
       <div className={`flex items-center justify-between gap-3 ${narrowed ? 'mt-2' : ''}`}>
@@ -182,10 +245,12 @@ export function StudentsPage() {
             : name
               ? `Tidak ada santri bernama "${query.trim()}".`
               : filter === 'away'
-                ? 'Semua santri bisa jaga malam ini.'
+                ? 'Tidak ada yang berhalangan hari ini.'
                 : filter === 'alumni'
                   ? 'Belum ada santri yang keluar.'
-                  : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
+                  : !isSecurity
+                    ? 'Belum ada santri. Daftarnya diisi sie ketertiban dan keamanan.'
+                    : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
         </p>
       ) : (
         <ul className="mt-2 lg:columns-2 lg:gap-x-10">
@@ -199,8 +264,8 @@ export function StudentsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{r.student.nickname}</span>
                   <span className="block text-sm text-ink-soft">
-                    {r.away
-                      ? r.away
+                    {r.away || !isSecurity
+                      ? (r.away ?? choreText(r.student.id))
                       : r.lastDate
                         ? turnOf(r, today) === 'upcoming'
                           ? `Akan jaga ${formatShortDate(r.lastDate)} di Shift ${r.lastShift}, giliran ke-${r.total}`
@@ -227,9 +292,19 @@ export function StudentsPage() {
         <StudentDialog
           student={editing}
           periods={(periods.data ?? []).filter((p) => p.student_id === editing.id)}
-          scheduledNights={(nights.data ?? [])
-            .filter((n) => n.night_date >= today && n.slots.some((s) => s.studentId === editing.id))
-            .map((n) => n.night_date)}
+          scheduledDates={
+            isSecurity
+              ? (nights.data ?? [])
+                  .filter(
+                    (n) => n.night_date >= today && n.slots.some((s) => s.studentId === editing.id),
+                  )
+                  .map((n) => [n.night_date, n.night_date] as const)
+              : chores.published
+                  .filter(
+                    (r) => r.due_on >= today && r.slots.some((s) => s.studentId === editing.id),
+                  )
+                  .map((r) => [r.starts_on, r.due_on] as const)
+          }
           duties={pastDuties(editing.id, today, nights.data ?? [], manual.data ?? [])}
           onClose={() => setEditing(null)}
         />

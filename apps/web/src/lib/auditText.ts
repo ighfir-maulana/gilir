@@ -1,3 +1,5 @@
+import type { ChoreKind } from '@/services/chores';
+import { CHORE_WORDS } from './chores';
 import type { AuditEntry } from '@/services/api';
 import { formatWaDate } from './dates';
 
@@ -6,6 +8,13 @@ const NIGHT_ACTIONS: Record<string, string> = {
   UNPUBLISH: 'dibatalkan pengesahannya',
   REPLACE: 'diganti santrinya',
   CORRECT: 'dikoreksi',
+};
+const CHORE_ACTIONS: Record<string, string> = {
+  PUBLISH: 'disahkan',
+  REPLACE: 'diganti orangnya',
+  CORRECT: 'dikoreksi',
+  RECORD: 'dicatat',
+  DELETE: 'dihapus',
 };
 const ROW_ACTIONS: Record<string, string> = {
   INSERT: 'ditambahkan',
@@ -56,6 +65,12 @@ export function describeAudit(
       if (before === false && after === true) return `${name} kembali menjadi pengurus`;
       return `Pengurus ${name} ${verb}`;
     }
+    case 'chore_rounds':
+      return `${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title} ${entry.row_key ? formatWaDate(entry.row_key) : ''} ${CHORE_ACTIONS[entry.action] ?? verb}`;
+    case 'chore_places':
+      return `Tempat ${get('name') ?? ''} ${verb}`;
+    case 'chore_settings':
+      return `Waktu atau teks pengumuman ${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title.toLowerCase()} ${verb}`;
     case 'wa_template':
       return `Teks pengumuman ${verb}`;
     default:

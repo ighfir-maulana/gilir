@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { AuditTrail } from '@/components/AuditTrail';
 import { NightBand, PairsLine } from '@/components/NightBand';
 import { Button, Loading, Notice, PageTitle } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { ReplaceDialog } from '@/features/schedule/ReplaceDialog';
 import { groupByShift, useScheduleData } from '@/features/schedule/useScheduleData';
-import { describeAudit } from '@/lib/auditText';
 import { formatWaDate } from '@/lib/dates';
-import { useAudit, useStats } from '@/services/queries';
+import { useStats } from '@/services/queries';
 
 const PAST_NIGHTS = 30;
 
@@ -15,7 +15,6 @@ export function HistoryPage() {
   const { isAdmin } = useSignedIn();
   const data = useScheduleData();
   const stats = useStats();
-  const audit = useAudit(isAdmin);
   const [params, setParams] = useSearchParams();
   const requested = isAdmin ? params.get('malam') : null;
   const [replaceFor, setReplaceFor] = useState<string | null>(null);
@@ -121,30 +120,7 @@ export function HistoryPage() {
         )}
       </section>
 
-      {isAdmin && (
-        <details className="mt-8 border-y border-line">
-          <summary className="min-h-14 content-center text-lg font-bold">Catatan perubahan</summary>
-          {audit.isLoading ? (
-            <Loading />
-          ) : (
-            <ul className="pb-4">
-              {(audit.data ?? []).map((a) => (
-                <li key={a.id} className="border-t border-line py-2.5">
-                  {describeAudit(a, data.nameOf)}
-                  <span className="block text-sm text-ink-soft">
-                    {new Intl.DateTimeFormat('id-ID', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                      timeZone: 'Asia/Jakarta',
-                    }).format(new Date(a.created_at))}
-                    {a.reason && `, alasan: ${a.reason}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
-      )}
+      {isAdmin && <AuditTrail nameOf={data.nameOf} />}
       {correcting && replaceFor && (
         <ReplaceDialog
           night={correcting}

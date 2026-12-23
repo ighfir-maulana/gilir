@@ -134,7 +134,7 @@ export function Dialog({
 /** Judul tab per halaman (WCAG 2.4.2). */
 export function useDocumentTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} · Jaga Malam`;
+    document.title = `${title} · Gilir`;
   }, [title]);
 }
 

@@ -69,6 +69,10 @@ Deno.serve(async (request) => {
       .toLowerCase();
     const fullName = String(body.full_name ?? '').trim();
     const role = body.role === 'admin' ? 'admin' : body.role === 'operator' ? 'operator' : null;
+    // Tanpa sie = sie pemanggil. Boleh tidaknya sie itu diatur pemanggil ditentukan database.
+    const section = body.section ?? null;
+    if (section !== null && section !== 'security' && section !== 'cleaning')
+      return fail(400, 'Sie tidak dikenal.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Alamat email tidak benar.');
     if (!fullName || fullName.length > 100 || !role)
       return fail(400, 'Nama atau peran belum diisi.');
@@ -83,6 +87,7 @@ Deno.serve(async (request) => {
       p_email: email,
       p_full_name: fullName,
       p_role: role,
+      p_section: section,
     });
     if (error) return fail(400, error.message);
     return json(200, { token: link.token, type: link.type });

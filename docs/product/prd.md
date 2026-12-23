@@ -450,6 +450,7 @@ Standar:
 | D-13 | Login admin tanpa verifikasi dua langkah (MFA); diganti kebijakan kata sandi kuat |
 | D-14 | Admin adalah orang non-IT. Antarmuka memakai istilah "rancangan" dan "sah" (bukan draf/publikasi), dan Beranda selalu menunjukkan langkah berikutnya. Lihat `docs/design/audit-ux.md` |
 | D-15 | Serah terima admin: admin lama mengundang lewat tautan WhatsApp, admin baru yang mengakhiri tugas admin lama. Lihat `docs/operations/panduan-serah-terima.md` |
+| D-16 | Pengurus dibagi per sie dan jadwalnya saling tertutup. Aturan piket kebersihan ada di [`prd-cleaning.md`](prd-cleaning.md) |
 | D-12 | Piket jaga parkir dilakukan oleh santri yang sama dengan jaga malam; tidak ada jadwal terpisah |
 
 ## 19. Lampiran — Template WA

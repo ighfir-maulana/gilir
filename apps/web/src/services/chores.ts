@@ -15,6 +15,8 @@ type Tables = Database['public']['Tables'];
 export type ChoreKind = Database['public']['Enums']['chore_kind'];
 export type ChoreSettings = Tables['chore_settings']['Row'];
 export type ChorePlace = Tables['chore_places']['Row'];
+/** Piket satu orang yang dicatat admin, di luar jadwal. */
+export type ChoreDuty = Tables['chore_duties']['Row'];
 export type ChoreRound = Tables['chore_rounds']['Row'] & { readonly slots: readonly WeeklySlot[] };
 
 export async function fetchChoreSettings(): Promise<ChoreSettings[]> {
@@ -186,6 +188,49 @@ export async function recordPastChore(input: {
       p_kind: input.kind,
       p_date: input.date,
       p_slots: toJson(input.slots),
+    }),
+  );
+}
+
+export async function fetchChoreDuties(): Promise<ChoreDuty[]> {
+  return unwrap(
+    await supabase.from('chore_duties').select('*').order('done_on', { ascending: false }),
+  );
+}
+
+export async function saveChoreDuty(input: {
+  /** Catatan yang diubah; null = catatan baru. */
+  existing: ChoreDuty | null;
+  kind: ChoreKind;
+  studentId: string;
+  date: string;
+  /** Kuras dan mingguan memakai id tempat; tandon dan rosok nama tempatnya. Null = tidak ingat. */
+  placeId: string | null;
+  placeName: string | null;
+  isLead: boolean;
+  reason: string;
+}): Promise<void> {
+  unwrap(
+    await supabase.rpc('save_chore_duty', {
+      p_id: input.existing?.id ?? null,
+      p_kind: input.kind,
+      p_student: input.studentId,
+      p_date: input.date,
+      p_place: input.placeId,
+      p_place_name: input.placeName,
+      p_is_lead: input.isLead,
+      p_reason: input.reason,
+      p_seen: input.existing?.updated_at ?? null,
+    }),
+  );
+}
+
+export async function deleteChoreDuty(duty: ChoreDuty, reason: string): Promise<void> {
+  unwrap(
+    await supabase.rpc('delete_chore_duty', {
+      p_id: duty.id,
+      p_reason: reason,
+      p_seen: duty.updated_at,
     }),
   );
 }

@@ -10,7 +10,7 @@ import {
 } from '@gilir/scheduler';
 import { unavailableBetween } from '@/lib/absences';
 import type { Unavailability } from '@/services/api';
-import type { ChoreKind, ChoreRound } from '@/services/chores';
+import type { ChoreDuty, ChoreKind, ChoreRound } from '@/services/chores';
 import { addDays, formatShortDate, formatTime, formatWaDate, weekdayOf, WEEKDAYS } from './dates';
 import { fillPlaceholders, type TemplateSpec } from './waTemplate';
 
@@ -45,17 +45,20 @@ export function choreTitle(
  */
 export function busyBetween(
   rounds: readonly ChoreRound[],
+  duties: readonly ChoreDuty[],
   kind: ChoreKind,
   from: string,
   to: string,
 ): Set<string> {
-  return new Set(
-    rounds
-      .filter(
-        (r) => r.kind !== kind && r.kind !== 'weekly' && r.starts_on <= to && r.due_on >= from,
-      )
+  const counts = (other: ChoreKind) => other !== kind && other !== 'weekly';
+  return new Set([
+    ...rounds
+      .filter((r) => counts(r.kind) && r.starts_on <= to && r.due_on >= from)
       .flatMap((r) => r.slots.map((s) => s.studentId)),
-  );
+    ...duties
+      .filter((d) => counts(d.kind) && d.done_on >= from && d.done_on <= to)
+      .map((d) => d.student_id),
+  ]);
 }
 
 /** `now` dalam format `YYYY-MM-DDTHH:mm` WIB. */
@@ -69,6 +72,16 @@ export function formatDeadline(round: RoundDates): string {
 
 export function toChoreHistory(rounds: readonly ChoreRound[]): WeeklyAssignment[] {
   return rounds.flatMap((r) => r.slots.map((s) => ({ ...s, date: r.starts_on })));
+}
+
+/** Catatan per orang sebagai riwayat giliran. Tempat yang tidak diingat tidak cocok dengan apa pun. */
+export function recordedHistory(duties: readonly ChoreDuty[]): WeeklyAssignment[] {
+  return duties.map((d) => ({
+    date: d.done_on,
+    placeId: d.place_id ?? '',
+    studentId: d.student_id,
+    isLead: d.is_lead,
+  }));
 }
 
 /** Hari mulai pertama setelah jadwal terakhir yang ada. */
@@ -130,6 +143,8 @@ export function weeklyAdjustment(input: {
   places: readonly WeeklyPlace[];
   activeIds: readonly string[];
   periods: readonly Unavailability[];
+  /** Giliran yang tercatat di luar jadwal. */
+  extraHistory?: readonly WeeklyAssignment[];
 }): WeeklyAdjustment | null {
   const { round } = input;
   const away = unavailableBetween(input.periods, round.starts_on, round.due_on);
@@ -144,7 +159,7 @@ export function weeklyAdjustment(input: {
     places: input.places,
     activeStudentIds: input.activeIds,
     unavailableIds: away,
-    history: toChoreHistory(input.rounds),
+    history: [...toChoreHistory(input.rounds), ...(input.extraHistory ?? [])],
   });
   return { slots, removed, added };
 }
@@ -163,6 +178,7 @@ export function choreSteps(input: {
   placeCount: number;
   activeIds: readonly string[];
   periods: readonly Unavailability[];
+  extraHistory?: readonly WeeklyAssignment[];
 }): ChoreStep[] {
   const steps: ChoreStep[] = [];
   const active = new Set(input.activeIds);
@@ -295,7 +311,7 @@ export function replacementOptions(input: {
   periods: readonly Unavailability[];
   today: string;
   nameOf: (id: string) => string;
-  /** Giliran yang tercatat di jenis lain, mis. rosok sebagai area mingguan (CR-12). */
+  /** Giliran di luar jadwal jenis ini: catatan per orang, dan rosok sebagai area mingguan (CR-12). */
   extraHistory: readonly ChoreAssignment[];
   /** CR-04: sudah punya piket lain di hari yang sama. */
   busyIds: ReadonlySet<string>;

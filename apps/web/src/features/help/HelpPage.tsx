@@ -88,11 +88,11 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
   },
   {
     only: 'cleaning',
-    q: 'Mencatat kuras sebelum aplikasi dipakai (admin)',
+    q: 'Mencatat piket yang tidak ada di aplikasi (admin)',
     steps: [
-      'Buka Riwayat, lalu tekan "Catat yang lalu".',
-      'Pilih tanggal dan nama yang bertugas. Tempat yang tidak ingat boleh dikosongkan.',
-      'Catat sebelum membuat jadwal pertama, supaya yang baru menguras tidak langsung kebagian lagi.',
+      'Per orang: buka Santri, tekan namanya, lalu "Catat piket yang lalu". Di tempat yang sama, catatan itu bisa diubah atau dihapus.',
+      'Satu kelompok sekaligus: buka Riwayat, pilih jenis piketnya, lalu "Catat yang lalu".',
+      'Catat sebelum membuat jadwal pertama, supaya yang baru piket tidak langsung kebagian lagi.',
     ],
   },
   {

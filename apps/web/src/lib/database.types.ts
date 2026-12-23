@@ -49,6 +49,17 @@ type NightRow = {
   revision: string;
 };
 type AssignmentRow = { night_date: string; shift: number; slot: number; student_id: string };
+type ChoreDutyRow = {
+  id: string;
+  kind: Database['public']['Enums']['chore_kind'];
+  student_id: string;
+  done_on: string;
+  place_id: string | null;
+  is_lead: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
 type ManualDutyRow = {
   id: string;
   student_id: string;
@@ -211,6 +222,7 @@ export interface Database {
         >;
         Relationships: [];
       };
+      chore_duties: { Row: Row<ChoreDutyRow>; Insert: never; Update: never; Relationships: [] };
       chore_rounds: { Row: Row<ChoreRoundRow>; Insert: never; Update: never; Relationships: [] };
       chore_assignments: {
         Row: Row<ChoreAssignmentRow>;
@@ -295,6 +307,24 @@ export interface Database {
       };
       delete_chore_round: {
         Args: { p_round: string; p_reason: string; p_revision: string };
+        Returns: undefined;
+      };
+      save_chore_duty: {
+        Args: {
+          p_id: string | null;
+          p_kind: Database['public']['Enums']['chore_kind'];
+          p_student: string;
+          p_date: string;
+          p_place: string | null;
+          p_place_name: string | null;
+          p_is_lead: boolean;
+          p_reason: string | null;
+          p_seen: string | null;
+        };
+        Returns: undefined;
+      };
+      delete_chore_duty: {
+        Args: { p_id: string; p_reason: string; p_seen: string };
         Returns: undefined;
       };
       record_past_chore: {

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, ConfirmDialog, Dialog, Field, Notice } from '@/components/ui';
-import { addDays, formatShortDate, todayWib } from '@/lib/dates';
+import { choreTitle } from '@/lib/chores';
+import { addDays, formatShortDate, formatWaDate, todayWib } from '@/lib/dates';
 import {
   addUnavailability,
   deleteUnavailability,
@@ -9,27 +10,33 @@ import {
   reactivateStudent,
   setAlumni,
   updateStudent,
+  type ManualDuty,
   type Student,
   type UnavailKind,
   type Unavailability,
 } from '@/services/api';
 import { useSignedIn } from '@/features/auth/AuthProvider';
-import { useInvalidatingMutation } from '@/services/queries';
+import type { ChoreDuty, ChorePlace } from '@/services/chores';
+import { useChoreSettings, useInvalidatingMutation } from '@/services/queries';
+import { ChoreDutyDialog } from './ChoreDutyDialog';
 import { DutyDialog } from './DutyDialog';
-import { DutySection } from './DutySection';
+import { DutySection, type DutyItem } from './DutySection';
+import type { PastChore } from './pastChores';
 import type { PastDuty } from './pastDuties';
 
 const KIND_LABEL: Record<UnavailKind, string> = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit' };
 
 /**
  * Yang paling sering dipakai (izin) di atas; ubah nama dan "sudah keluar" dilipat di bawah.
- * Sie kebersihan hanya mencatat izin (ADR 0005).
+ * Sie kebersihan mencatat izin dan piketnya sendiri (ADR 0005).
  */
 export function StudentDialog({
   student,
   periods,
   scheduledDates,
   duties,
+  chores,
+  places,
   onClose,
 }: {
   student: Student;
@@ -37,14 +44,20 @@ export function StudentDialog({
   /** Rentang tanggal tugas mendatang santri ini, untuk memberi tahu akibat izin/keluar. */
   scheduledDates: readonly (readonly [from: string, to: string])[];
   duties: readonly PastDuty[];
+  chores: readonly PastChore[];
+  places: readonly ChorePlace[];
   onClose: () => void;
 }) {
+  const { isAdmin, isSecurity } = useSignedIn();
   const today = todayWib();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [recording, setRecording] = useState<{ duty: PastDuty | null } | null>(null);
-  const { isAdmin, isSecurity } = useSignedIn();
+  const [recording, setRecording] = useState<{
+    duty: ManualDuty | null;
+    chore: ChoreDuty | null;
+  } | null>(null);
+  const settings = useChoreSettings(!isSecurity);
   const mutate = useInvalidatingMutation(async (action: () => Promise<void>) => action());
 
   async function run(action: () => Promise<void>, done: string) {
@@ -97,13 +110,42 @@ export function StudentDialog({
   const openPeriods = periods.filter((p) => p.ends_on === null || p.ends_on >= today);
   const isAlumni = student.status === 'alumni';
 
+  const items: DutyItem[] = isSecurity
+    ? duties.map(({ night, shift, manual }) => ({
+        key: night,
+        title: `${formatWaDate(night)}, Shift ${shift}`,
+        detail: manual ? 'Dicatat admin' : 'Dari jadwal',
+        edit: manual
+          ? () => setRecording({ duty: manual, chore: null })
+          : { href: `/riwayat?malam=${night}` },
+      }))
+    : chores.map(({ kind, date, placeId, isLead, source }) => ({
+        key: `${kind} ${date} ${'duty' in source ? source.duty.id : source.roundId}`,
+        title: `${choreTitle(kind, settings.data?.find((x) => x.kind === kind)?.start_weekday, 'tab')}, ${formatWaDate(date)}`,
+        detail: [
+          places.find((p) => p.id === placeId)?.name,
+          isLead && 'PJ',
+          'duty' in source ? 'dicatat admin' : 'dari jadwal',
+        ]
+          .filter(Boolean)
+          .join(', '),
+        edit:
+          'duty' in source
+            ? () => setRecording({ duty: null, chore: source.duty })
+            : { href: `/riwayat?piket=${kind}&jadwal=${source.roundId}` },
+      }));
+
   if (recording) {
-    return (
-      <DutyDialog
-        key="jaga"
+    const close = () => setRecording(null);
+    return isSecurity ? (
+      <DutyDialog key="jaga" student={student} duty={recording.duty} onClose={close} />
+    ) : (
+      <ChoreDutyDialog
+        key="piket"
         student={student}
-        duty={recording.duty?.manual ?? null}
-        onClose={() => setRecording(null)}
+        duty={recording.chore}
+        places={places}
+        onClose={close}
       />
     );
   }
@@ -239,15 +281,17 @@ export function StudentDialog({
             </Button>
           </form>
 
+          <DutySection
+            heading={isSecurity ? 'Jaga terakhir' : 'Piket terakhir'}
+            empty={isSecurity ? 'Belum ada catatan jaga.' : 'Belum ada catatan piket.'}
+            addLabel={isSecurity ? 'Catat jaga yang lalu' : 'Catat piket yang lalu'}
+            items={items}
+            canEdit={isAdmin}
+            onAdd={() => setRecording({ duty: null, chore: null })}
+          />
+
           {isSecurity && (
             <>
-              <DutySection
-                duties={duties}
-                canEdit={isAdmin}
-                onAdd={() => setRecording({ duty: null })}
-                onEdit={(duty) => setRecording({ duty })}
-              />
-
               <details className="mt-5 border-t border-line pt-2">
                 <summary className="min-h-11 content-center font-semibold">Ubah nama</summary>
                 <form onSubmit={onSaveProfile} className="space-y-3 pb-3">

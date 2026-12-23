@@ -57,6 +57,10 @@ export function describeAudit(
       const night = get('night_date');
       return `Catatan jaga ${nameOf(get('student_id') ?? '')}${night ? ` pada ${formatWaDate(night)}` : ''} ${verb}`;
     }
+    case 'chore_duties': {
+      const day = get('done_on');
+      return `Catatan ${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title.toLowerCase()} ${nameOf(get('student_id') ?? '')}${day ? ` pada ${formatWaDate(day)}` : ''} ${verb}`;
+    }
     case 'staff': {
       const name = get('full_name') ?? '';
       if (entry.action === 'ACCESS_LINK') return `Tautan masuk untuk ${name} dibuat`;

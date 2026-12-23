@@ -1,6 +1,6 @@
 import { createSeededRandom, generateChore, newSeed } from '@gilir/scheduler';
 import { Plus, X } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice } from '@/components/ui';
 import { CHORE_WORDS, toChoreHistory } from '@/lib/chores';
@@ -9,6 +9,7 @@ import { matchNames } from '@/lib/names';
 import { unavailableBetween } from '@/lib/absences';
 import { recordPastChore, saveChoreDrafts } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
+import { PlaceField } from './PlaceField';
 import type { ChoreData } from './useChoreData';
 
 const DEFAULT_PEOPLE = 3;
@@ -110,7 +111,7 @@ export function IncidentalDialog({
           <fieldset key={row.key} className="grid grid-cols-[1fr_6rem] items-end gap-3">
             <legend className="sr-only">Tempat {i + 1}</legend>
             <PlaceField
-              data={data}
+              places={data.activePlaces}
               value={row.name}
               onChange={(name) => {
                 const usual = usualPeople(data, name);
@@ -227,7 +228,7 @@ export function IncidentalPastDialog({ data, onClose }: { data: ChoreData; onClo
           onChange={(e) => e.target.value && setDate(e.target.value)}
           required
         />
-        <PlaceField data={data} value={place} onChange={setPlace} />
+        <PlaceField places={data.activePlaces} value={place} onChange={setPlace} />
         <label className="block">
           <span className="text-sm font-semibold">Yang bertugas, satu nama per baris</span>
           <textarea
@@ -259,37 +260,5 @@ export function IncidentalPastDialog({ data, onClose }: { data: ChoreData; onClo
         </Button>
       </form>
     </Dialog>
-  );
-}
-
-/** Boleh mengetik tempat baru; yang pernah dipakai muncul sebagai saran. */
-function PlaceField({
-  data,
-  value,
-  onChange,
-}: {
-  data: ChoreData;
-  value: string;
-  onChange: (name: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="min-w-0">
-      <Field
-        label="Tempat"
-        list={id}
-        value={value}
-        maxLength={60}
-        pattern=".*\S.*"
-        autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-        required
-      />
-      <datalist id={id}>
-        {data.activePlaces.map((p) => (
-          <option key={p.id} value={p.name} />
-        ))}
-      </datalist>
-    </div>
   );
 }

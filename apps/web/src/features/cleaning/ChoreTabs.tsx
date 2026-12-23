@@ -3,13 +3,16 @@ import { choreTitle } from '@/lib/chores';
 import type { ChoreKind } from '@/services/chores';
 import { useChoreSettings } from '@/services/queries';
 
-const KINDS: readonly ChoreKind[] = ['bathroom', 'weekly', 'tank', 'scrap'];
+export const KINDS: readonly ChoreKind[] = ['bathroom', 'weekly', 'tank', 'scrap'];
 
 /** Pilihan terakhir tetap dipakai saat berpindah menu. */
 let lastKind: ChoreKind = 'bathroom';
 
-export function useChoreKind() {
-  const [kind, setKind] = useState(lastKind);
+export function useChoreKind(initial: string | null = null) {
+  const [kind, setKind] = useState(() => {
+    lastKind = KINDS.find((k) => k === initial) ?? lastKind;
+    return lastKind;
+  });
   return [
     kind,
     (next: ChoreKind) => {

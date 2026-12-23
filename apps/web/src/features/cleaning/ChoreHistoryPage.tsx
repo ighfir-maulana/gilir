@@ -1,5 +1,6 @@
 import { choreRecord } from '@gilir/scheduler';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { AuditTrail } from '@/components/AuditTrail';
 import { Button, Loading, Notice, PageTitle } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
@@ -16,13 +17,20 @@ const SHOWN = 12;
 
 export function ChoreHistoryPage() {
   const { isAdmin } = useSignedIn();
-  const [kind, setKind] = useChoreKind();
+  // Tautan "Koreksi" dari menu Santri menyebut jenis dan jadwalnya.
+  const [params] = useSearchParams();
+  const requested = params.get('jadwal');
+  const [kind, setKind] = useChoreKind(params.get('piket'));
   const data = useChoreData(kind);
   const weekly = kind === 'weekly';
   const words = CHORE_WORDS[kind];
   const [recording, setRecording] = useState(false);
   const [all, setAll] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState(requested);
+  useEffect(() => {
+    if (requested && !data.isLoading)
+      document.getElementById(`jadwal-${requested}`)?.scrollIntoView();
+  }, [requested, data.isLoading]);
 
   /** Jumlah giliran (mingguan: giliran PJ) tiap santri aktif dari jadwal sah yang sudah mulai. */
   const range = useMemo(() => {
@@ -30,7 +38,7 @@ export function ChoreHistoryPage() {
       ...toChoreHistory(data.rounds.filter((r) => r.status === 'published')).filter(
         (h) => data.kind !== 'weekly' || h.isLead,
       ),
-      ...data.extraHistory,
+      ...data.extraHistory.filter((h) => data.kind !== 'weekly' || h.isLead),
     ];
     const tomorrow = addDays(data.today, 1);
     const totals = data.activeIds.map((id) => choreRecord(history, id, tomorrow).total);
@@ -44,7 +52,8 @@ export function ChoreHistoryPage() {
   const past = data.rounds
     .filter((r) => r.status === 'published' && isOverdue(r, data.now))
     .reverse();
-  const visible = all ? past : past.slice(0, SHOWN);
+  const visible =
+    all || past.slice(SHOWN).some((r) => r.id === openId) ? past : past.slice(0, SHOWN);
 
   return (
     <>
@@ -86,12 +95,16 @@ export function ChoreHistoryPage() {
           <p className="py-6 text-ink-soft">
             Belum ada.
             {isAdmin &&
-              ' Kalau ada catatan sebelum aplikasi ini dipakai, tekan "Catat yang lalu" supaya gilirannya ikut dihitung.'}
+              ' Kalau ada catatan sebelum aplikasi ini dipakai, tekan "Catat yang lalu" untuk satu kelompok, atau tekan nama orangnya di menu Santri.'}
           </p>
         ) : (
           <ol>
             {visible.map((r) => (
-              <li key={r.id} className="border-b border-line py-3">
+              <li
+                key={r.id}
+                id={`jadwal-${r.id}`}
+                className="scroll-mt-24 border-b border-line py-3"
+              >
                 <div className="flex items-center gap-3">
                   <h3 className="flex-1 font-bold">{formatWaDate(r.starts_on)}</h3>
                   <Button

@@ -161,3 +161,88 @@ describe('keadilan selama setahun', () => {
     );
   });
 });
+
+describe('piket sesuai keadaan', () => {
+  const at = (date: string, studentId: string) => ({ date, placeId: 'p0', studentId });
+
+  it('beberapa orang di satu tempat, menurut antrean', () => {
+    const result = generateChore({
+      ...base,
+      placeIds: ['p0', 'p0', 'p1'],
+      activeStudentIds: ['a', 'b', 'c', 'd', 'e'],
+      unavailableIds: new Set(),
+      history: [at('2026-12-01', 'a'), at('2026-12-08', 'b')],
+      random: createSeededRandom(1),
+    });
+    if (!result.ok) throw new Error('seharusnya cukup');
+    expect(result.value.map((s) => s.placeId)).toEqual(['p0', 'p0', 'p1']);
+    expect(result.value.map((s) => s.studentId).sort()).toEqual(['c', 'd', 'e']);
+  });
+
+  it('CR-04: yang punya piket lain minggu itu ditunda, asal penggantinya tidak lebih sering', () => {
+    const pick = (avoid: string[], history = [at('2026-12-01', 'c')]) => {
+      const result = generateChore({
+        ...base,
+        placeIds: ['p0', 'p0'],
+        activeStudentIds: ['a', 'b', 'c', 'd'],
+        unavailableIds: new Set(['d']),
+        avoidIds: new Set(avoid),
+        history,
+        random: createSeededRandom(1),
+      });
+      return result.ok ? result.value.map((s) => s.studentId).sort() : [];
+    };
+    const even = [at('2026-12-01', 'a'), at('2026-12-02', 'b'), at('2026-12-03', 'c')];
+    expect(pick([], even)).toEqual(['a', 'b']);
+    expect(pick(['a'], even)).toEqual(['b', 'c']);
+    expect(pick(['a', 'b', 'c'], even)).toEqual(['a', 'b']);
+    // c sudah pernah, a belum: antrean yang menang.
+    expect(pick(['a'])).toEqual(['a', 'b']);
+  });
+
+  it('setahun penuh bersama kuras dan rosok: tiap jenis tetap merata', () => {
+    const students = Array.from({ length: 38 }, (_, i) => `s${i}`);
+    const plan = [
+      { kind: 'kuras', every: 7, offset: 0, seats: 9 },
+      { kind: 'tandon', every: 21, offset: 3, seats: 5 },
+      { kind: 'rosok', every: 14, offset: 5, seats: 7 },
+    ];
+    for (let seed = 1; seed <= 3; seed++) {
+      const random = createSeededRandom(seed);
+      const done: { kind: string; date: string; placeId: string; studentId: string }[] = [];
+      let doubles = 0;
+      let turns = 0;
+      for (let day = 0; day < 364; day++) {
+        for (const { kind, every, offset, seats } of plan) {
+          if (day % every !== offset) continue;
+          const date = addDays('2026-12-22', day);
+          const week = new Set(
+            done
+              .filter((d) => d.kind !== kind && d.date >= addDays(date, -6))
+              .map((d) => d.studentId),
+          );
+          const result = generateChore({
+            date,
+            placeIds: Array.from({ length: seats }, (_, i) => (kind === 'kuras' ? `p${i}` : 'p0')),
+            activeStudentIds: students,
+            unavailableIds: new Set(students.filter(() => random() < 0.05)),
+            avoidIds: week,
+            history: done.filter((d) => d.kind === kind),
+            random,
+          });
+          if (!result.ok) throw new Error('seharusnya cukup');
+          turns += seats;
+          doubles += result.value.filter((s) => week.has(s.studentId)).length;
+          done.push(...result.value.map((s) => ({ ...s, kind, date })));
+        }
+      }
+      for (const { kind } of plan) {
+        const totals = students.map(
+          (id) => done.filter((d) => d.kind === kind && d.studentId === id).length,
+        );
+        expect(Math.max(...totals) - Math.min(...totals)).toBeLessThanOrEqual(2);
+      }
+      expect(doubles / turns).toBeLessThanOrEqual(0.05);
+    }
+  });
+});

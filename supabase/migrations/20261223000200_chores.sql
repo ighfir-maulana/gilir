@@ -1,8 +1,9 @@
--- Piket kebersihan (docs/product/prd-cleaning.md). Jenis pertama: kuras kamar mandi.
+-- Piket kebersihan (docs/product/prd-cleaning.md): kuras kamar mandi, bersih-bersih mingguan,
+-- dan dua piket sesuai keadaan (tandon dan rosok).
 -- Seperti jadwal jaga (ADR 0002), isi putaran hanya berubah lewat fungsi; klien cukup membaca.
 
--- Jenis lain ditambahkan ke sini pada tahap berikutnya; tiap jenis punya antrean sendiri (CR-01).
-create type public.chore_kind as enum ('bathroom');
+-- Tiap jenis punya antrean sendiri (CR-01). tank = tandon, scrap = rosok.
+create type public.chore_kind as enum ('bathroom', 'weekly', 'tank', 'scrap');
 
 create table public.chore_settings (
   kind          public.chore_kind primary key,
@@ -16,6 +17,9 @@ create table public.chore_settings (
 comment on column public.chore_settings.start_weekday is '0 = Minggu, 6 = Sabtu.';
 comment on column public.chore_settings.due_days is 'Batas waktu dihitung dari hari mulai; paling lama 6 hari supaya putaran mingguan tidak tumpang tindih.';
 insert into public.chore_settings (kind) values ('bathroom');
+-- Selain kuras, semuanya selesai di hari yang sama. Hari mulai tandon dan rosok tidak dipakai.
+insert into public.chore_settings (kind, start_weekday, due_days, due_time) values
+  ('weekly', 5, 0, '23:59'), ('tank', 0, 0, '23:59'), ('scrap', 0, 0, '23:59');
 
 create table public.chore_places (
   id         uuid primary key default gen_random_uuid(),
@@ -23,9 +27,17 @@ create table public.chore_places (
   name       text not null check (length(trim(name)) between 1 and 60),
   sort_order int not null default 0,
   is_active  boolean not null default true,
+  people     smallint not null default 1 check (people between 1 and 30),
+  note       text check (length(note) <= 300),
+  is_scrap   boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint chore_places_bathroom_one_person check (kind <> 'bathroom' or people = 1),
+  constraint chore_places_scrap_area check (kind = 'weekly' or not is_scrap)
 );
+comment on column public.chore_places.people is 'Jumlah orang yang biasa; pembagi menyesuaikannya dengan jumlah yang hadir.';
+comment on column public.chore_places.is_scrap is 'Area mingguan yang mengisi antrean rosok (CR-12).';
+comment on column public.chore_places.note is 'Catatan untuk area ini di pengumuman.';
 create unique index chore_places_active_name_uq on public.chore_places (kind, lower(trim(name))) where is_active;
 
 create table public.chore_rounds (
@@ -52,9 +64,11 @@ create table public.chore_assignments (
   round_id   uuid not null references public.chore_rounds (id) on delete cascade,
   place_id   uuid not null references public.chore_places (id),
   student_id uuid not null references public.students (id),
-  primary key (round_id, place_id),
-  constraint chore_assignments_one_per_round unique (round_id, student_id)
+  is_lead    boolean not null default true,
+  primary key (round_id, student_id)
 );
+comment on column public.chore_assignments.is_lead is 'Penanggung jawab (PJ) tempat itu (CR-07). Di kuras kamar mandi satu-satunya orang adalah PJ-nya. Di tandon dan rosok hanya penanda orang pertama dan tidak ditampilkan.';
+create unique index chore_assignments_one_lead on public.chore_assignments (round_id, place_id) where is_lead;
 create index chore_assignments_student_idx on public.chore_assignments (student_id);
 
 create trigger chore_settings_touch before update on public.chore_settings
@@ -107,7 +121,8 @@ revoke all on public.chore_settings, public.chore_places, public.chore_rounds, p
 grant select on public.chore_settings, public.chore_places, public.chore_rounds, public.chore_assignments
   to authenticated;
 grant update (start_weekday, due_days, due_time, template) on public.chore_settings to authenticated;
-grant insert (kind, name, sort_order), update (name, sort_order, is_active) on public.chore_places to authenticated;
+grant insert (kind, name, sort_order, people, note, is_scrap),
+  update (name, sort_order, is_active, people, note, is_scrap) on public.chore_places to authenticated;
 
 create policy chore_settings_read on public.chore_settings for select to authenticated
   using ((select public.in_section('cleaning')));
@@ -170,7 +185,8 @@ stable
 set search_path = ''
 as $$
   select jsonb_build_object('kind', r.kind, 'starts_on', r.starts_on, 'status', r.status,
-    'slots', coalesce((select jsonb_agg(jsonb_build_object('place_id', a.place_id, 'student_id', a.student_id) order by a.place_id)
+    'slots', coalesce((select jsonb_agg(jsonb_build_object('place_id', a.place_id, 'student_id', a.student_id, 'is_lead', a.is_lead)
+                        order by a.place_id, a.is_lead desc, a.student_id)
                        from public.chore_assignments a where a.round_id = r.id), '[]'))
   from public.chore_rounds r where r.id = p_round;
 $$;
@@ -210,6 +226,51 @@ begin
     raise exception 'Sedang berhalangan atau sudah keluar pada %: %.', p_round.starts_on, v_names
       using errcode = 'check_violation';
   end if;
+
+  -- CR-04: tidak ada dua piket bergiliran di hari yang sama. Yang mingguan diikuti semua orang.
+  if p_round.kind = 'weekly' then
+    return;
+  end if;
+  select string_agg(distinct s.nickname, ', ') into v_names
+  from public.chore_assignments a
+  join public.students s on s.id = a.student_id
+  join public.chore_assignments b on b.student_id = a.student_id
+  join public.chore_rounds r on r.id = b.round_id
+  where a.round_id = p_round.id
+    and (p_students is null or a.student_id = any (p_students))
+    and r.status = 'published' and r.kind not in ('weekly', p_round.kind)
+    and r.starts_on <= p_round.due_on and r.due_on >= p_round.starts_on;
+  if v_names is not null then
+    raise exception 'Sudah punya piket lain di hari yang sama pada %: %.', p_round.starts_on, v_names
+      using errcode = 'check_violation';
+  end if;
+end;
+$$;
+
+-- Tempat tandon dan rosok diisi bebas setiap kali, jadi nama yang belum ada langsung didaftarkan.
+-- Pemanggilnya sudah memegang kunci dari _begin_chore_change().
+create function public._named_chore_slots(p_kind public.chore_kind, p_slots jsonb)
+returns jsonb
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  if p_kind not in ('tank', 'scrap') or jsonb_typeof(p_slots) is distinct from 'array' then
+    return p_slots;
+  end if;
+  insert into public.chore_places (kind, name)
+  select distinct on (lower(trim(e ->> 'place_name'))) p_kind, trim(e ->> 'place_name')
+  from jsonb_array_elements(p_slots) e
+  where trim(e ->> 'place_name') <> ''
+    and not exists (select 1 from public.chore_places p
+      where p.kind = p_kind and p.is_active and lower(trim(p.name)) = lower(trim(e ->> 'place_name')));
+  return (
+    select jsonb_agg(case when p.id is null then e else e || jsonb_build_object('place_id', p.id) end order by n)
+    from jsonb_array_elements(p_slots) with ordinality x (e, n)
+    left join public.chore_places p
+      on p.kind = p_kind and p.is_active and lower(trim(p.name)) = lower(trim(e ->> 'place_name'))
+  );
 end;
 $$;
 
@@ -227,18 +288,27 @@ begin
   end if;
   if exists (
     select 1 from jsonb_array_elements(v_slots) e
-    left join public.chore_places p on p.id = (e ->> 'place_id')::uuid and p.kind = p_round.kind and p.is_active
+    left join public.chore_places p on p.id = (e ->> 'place_id')::uuid and p.kind = p_round.kind
     where p.id is null
+       -- Tempat yang sudah tidak dipakai tetap sah di jadwal lama yang memuatnya.
+       or not (p.is_active or exists (select 1 from public.chore_assignments a where a.round_id = p_round.id and a.place_id = p.id))
   ) then
     raise exception 'Daftar tempat baru saja berubah. Buat jadwalnya lagi.' using errcode = 'check_violation';
   end if;
   if (select count(distinct e ->> 'student_id') from jsonb_array_elements(v_slots) e) <> jsonb_array_length(v_slots)
-     or (select count(distinct e ->> 'place_id') from jsonb_array_elements(v_slots) e) <> jsonb_array_length(v_slots) then
+     or p_round.kind = 'bathroom' and (select count(distinct e ->> 'place_id') from jsonb_array_elements(v_slots) e) <> jsonb_array_length(v_slots) then
     raise exception 'Satu orang hanya boleh mendapat satu tempat.' using errcode = 'check_violation';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_slots) e
+    group by e ->> 'place_id'
+    having count(*) filter (where coalesce((e ->> 'is_lead')::boolean, true)) <> 1
+  ) then
+    raise exception 'Setiap area harus punya satu PJ.' using errcode = 'check_violation';
+  end if;
   delete from public.chore_assignments where round_id = p_round.id;
-  insert into public.chore_assignments (round_id, place_id, student_id)
-  select p_round.id, (e ->> 'place_id')::uuid, (e ->> 'student_id')::uuid
+  insert into public.chore_assignments (round_id, place_id, student_id, is_lead)
+  select p_round.id, (e ->> 'place_id')::uuid, (e ->> 'student_id')::uuid, coalesce((e ->> 'is_lead')::boolean, true)
   from jsonb_array_elements(v_slots) e;
 end;
 $$;
@@ -246,7 +316,8 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Operasi
 -- ---------------------------------------------------------------------------
--- p_rounds: [{starts_on, base_revision, seed, algorithm_version, slots: [{place_id, student_id}]}]
+-- p_rounds: [{starts_on, base_revision, seed, algorithm_version, slots: [{place_id, student_id, is_lead}]}]
+-- Untuk tandon dan rosok, slots boleh memakai place_name sebagai ganti place_id.
 create function public.save_chore_drafts(p_kind public.chore_kind, p_rounds jsonb)
 returns void
 language plpgsql
@@ -280,7 +351,7 @@ begin
     insert into public.chore_rounds (kind, starts_on, due_on, due_time, seed, algorithm_version)
     values (p_kind, v_date, v_date + v_set.due_days, v_set.due_time, (d ->> 'seed')::bigint, d ->> 'algorithm_version')
     returning * into v_round;
-    perform public._write_chore_slots(v_round, d -> 'slots');
+    perform public._write_chore_slots(v_round, public._named_chore_slots(p_kind, d -> 'slots'));
     perform public._assert_chore_people(v_round);
   end loop;
 end;
@@ -340,6 +411,9 @@ declare
 begin
   perform public._begin_chore_change();
   v_round := public._chore_round(p_round, p_revision);
+  if v_round.kind <> 'bathroom' then
+    raise exception 'Jadwal ini diubah lewat penyesuaian area.' using errcode = 'invalid_parameter_value';
+  end if;
   v_past := v_round.due_on < public.today_wib();
   if v_past and not public.is_section_admin('cleaning') then
     raise exception 'Hanya admin yang boleh mengoreksi piket yang sudah lewat.' using errcode = 'insufficient_privilege';
@@ -384,6 +458,50 @@ begin
   update public.chore_rounds set revision = gen_random_uuid() where id = p_later_round;
   if v_later.status = 'published' then
     perform public._audit_chore('REPLACE', v_later.starts_on, v_later_old, public._chore_snapshot(p_later_round), trim(p_reason));
+  end if;
+end;
+$$;
+
+-- Mengubah susunan selain kuras sekaligus: menukar, memindah, mengganti PJ, memasukkan, atau
+-- mengeluarkan orang. Hanya orang yang baru dimasukkan yang diperiksa izinnya, supaya satu
+-- santri yang berhalangan tidak menghalangi perbaikan yang lain.
+create function public.revise_chore_round(p_round uuid, p_slots jsonb, p_reason text, p_revision uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_round  public.chore_rounds;
+  v_old    jsonb;
+  v_before uuid[];
+  v_added  uuid[];
+  v_past   boolean;
+begin
+  perform public._begin_chore_change();
+  v_round := public._chore_round(p_round, p_revision);
+  if v_round.kind = 'bathroom' then
+    raise exception 'Kuras kamar mandi diubah lewat penggantian orang.' using errcode = 'invalid_parameter_value';
+  end if;
+  v_past := v_round.due_on < public.today_wib();
+  if v_past and not public.is_section_admin('cleaning') then
+    raise exception 'Hanya admin yang boleh mengoreksi piket yang sudah lewat.' using errcode = 'insufficient_privilege';
+  end if;
+  if v_round.status = 'published' and coalesce(length(trim(p_reason)), 0) < 3 then
+    raise exception 'Alasan wajib diisi.' using errcode = 'invalid_parameter_value';
+  end if;
+  v_old := public._chore_snapshot(p_round);
+  select array_agg(student_id) into v_before from public.chore_assignments where round_id = p_round;
+  perform public._write_chore_slots(v_round, p_slots);
+  if not v_past then
+    select coalesce(array_agg(student_id), '{}') into v_added
+    from public.chore_assignments where round_id = p_round and student_id <> all (v_before);
+    perform public._assert_chore_people(v_round, v_added);
+  end if;
+  update public.chore_rounds set revision = gen_random_uuid() where id = p_round;
+  if v_round.status = 'published' then
+    perform public._audit_chore(case when v_past then 'CORRECT' else 'REPLACE' end, v_round.starts_on,
+      v_old, public._chore_snapshot(p_round), trim(p_reason));
   end if;
 end;
 $$;
@@ -438,7 +556,7 @@ begin
   insert into public.chore_rounds (kind, starts_on, due_on, due_time, status, algorithm_version, published_at, published_by)
   values (p_kind, p_date, p_date + v_set.due_days, v_set.due_time, 'published', 'manual', now(), auth.uid())
   returning * into v_round;
-  perform public._write_chore_slots(v_round, p_slots);
+  perform public._write_chore_slots(v_round, public._named_chore_slots(p_kind, p_slots));
   perform public._audit_chore('RECORD', p_date, null, public._chore_snapshot(v_round.id), null);
 end;
 $$;
@@ -482,13 +600,15 @@ $$;
 revoke all on function
   public._begin_chore_change(boolean), public._chore_round(uuid, uuid), public._chore_snapshot(uuid),
   public._audit_chore(text, date, jsonb, jsonb, text), public._assert_chore_people(public.chore_rounds, uuid[]),
-  public._write_chore_slots(public.chore_rounds, jsonb),
+  public._write_chore_slots(public.chore_rounds, jsonb), public._named_chore_slots(public.chore_kind, jsonb),
   public.save_chore_drafts(public.chore_kind, jsonb), public.publish_chore_rounds(uuid[], uuid[]),
   public.replace_in_chore(uuid, uuid, uuid, text, uuid, uuid, uuid), public.delete_chore_round(uuid, text, uuid),
+  public.revise_chore_round(uuid, jsonb, text, uuid),
   public.record_past_chore(public.chore_kind, date, jsonb)
 from public, anon, authenticated;
 grant execute on function
   public.save_chore_drafts(public.chore_kind, jsonb), public.publish_chore_rounds(uuid[], uuid[]),
   public.replace_in_chore(uuid, uuid, uuid, text, uuid, uuid, uuid), public.delete_chore_round(uuid, text, uuid),
+  public.revise_chore_round(uuid, jsonb, text, uuid),
   public.record_past_chore(public.chore_kind, date, jsonb)
 to authenticated;

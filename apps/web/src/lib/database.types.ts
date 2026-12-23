@@ -85,6 +85,9 @@ type ChorePlaceRow = {
   name: string;
   sort_order: number;
   is_active: boolean;
+  people: number;
+  note: string | null;
+  is_scrap: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -103,7 +106,12 @@ type ChoreRoundRow = {
   created_by: string;
   created_at: string;
 };
-type ChoreAssignmentRow = { round_id: string; place_id: string; student_id: string };
+type ChoreAssignmentRow = {
+  round_id: string;
+  place_id: string;
+  student_id: string;
+  is_lead: boolean;
+};
 type StudentStatsRow = {
   student_id: string;
   total_duties: number;
@@ -194,8 +202,13 @@ export interface Database {
       };
       chore_places: {
         Row: Row<ChorePlaceRow>;
-        Insert: Pick<ChorePlaceRow, 'kind' | 'name' | 'sort_order'>;
-        Update: Partial<Pick<ChorePlaceRow, 'name' | 'sort_order' | 'is_active'>>;
+        Insert: Pick<ChorePlaceRow, 'kind' | 'name' | 'sort_order' | 'people'> & {
+          note?: string | null;
+          is_scrap?: boolean;
+        };
+        Update: Partial<
+          Pick<ChorePlaceRow, 'name' | 'sort_order' | 'is_active' | 'people' | 'note' | 'is_scrap'>
+        >;
         Relationships: [];
       };
       chore_rounds: { Row: Row<ChoreRoundRow>; Insert: never; Update: never; Relationships: [] };
@@ -276,6 +289,10 @@ export interface Database {
         };
         Returns: undefined;
       };
+      revise_chore_round: {
+        Args: { p_round: string; p_slots: Json; p_reason: string; p_revision: string };
+        Returns: undefined;
+      };
       delete_chore_round: {
         Args: { p_round: string; p_reason: string; p_revision: string };
         Returns: undefined;
@@ -315,7 +332,7 @@ export interface Database {
       unavail_kind: 'izin' | 'cuti' | 'sakit';
       schedule_status: 'draft' | 'published';
       staff_role: 'admin' | 'operator';
-      chore_kind: 'bathroom';
+      chore_kind: 'bathroom' | 'weekly' | 'tank' | 'scrap';
       staff_section: 'security' | 'cleaning';
     };
     CompositeTypes: Record<string, never>;

@@ -1,3 +1,5 @@
+import type { ChoreKind } from '@/services/chores';
+import { CHORE_WORDS } from './chores';
 import type { AuditEntry } from '@/services/api';
 import { formatWaDate } from './dates';
 
@@ -64,11 +66,11 @@ export function describeAudit(
       return `Pengurus ${name} ${verb}`;
     }
     case 'chore_rounds':
-      return `Kuras kamar mandi ${entry.row_key ? formatWaDate(entry.row_key) : ''} ${CHORE_ACTIONS[entry.action] ?? verb}`;
+      return `${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title} ${entry.row_key ? formatWaDate(entry.row_key) : ''} ${CHORE_ACTIONS[entry.action] ?? verb}`;
     case 'chore_places':
       return `Tempat ${get('name') ?? ''} ${verb}`;
     case 'chore_settings':
-      return `Hari, batas waktu, atau teks pengumuman kuras ${verb}`;
+      return `Waktu atau teks pengumuman ${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title.toLowerCase()} ${verb}`;
     case 'wa_template':
       return `Teks pengumuman ${verb}`;
     default:

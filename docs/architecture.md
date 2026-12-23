@@ -19,7 +19,7 @@ There is no custom application server. The database is the security boundary, be
 
 | Part | Responsibility |
 |---|---|
-| `packages/scheduler` | Chooses who is on night duty (`generate`) or cleaning duty (`chores`). Pure functions: history, roster, absences, date, and seed in; draft with reasons out |
+| `packages/scheduler` | Chooses who is on night duty (`generate`) or cleaning duty (`chores`, `weekly`). Pure functions: history, roster, absences, date, and seed in; draft with reasons out |
 | `apps/web` | Interface. All Supabase access goes through `src/services` |
 | `supabase/migrations` | Schema, permissions, schedule rules, audit, retention |
 | `supabase/functions/pengurus` | Creates staff accounts and one-time sign-in links. The only place that uses the service role |
@@ -56,6 +56,27 @@ When someone cannot make it, the app first offers a swap with a person from the 
 | Nobody scheduled while absent | Hard | Scheduler, UI, database |
 | Longest wait first | Soft, staff can choose someone else | Scheduler, UI |
 | No repeat of the last two places | Soft | Scheduler, UI |
+
+## How weekly all-hands cleaning is scheduled
+
+1. Everyone available takes part. Area sizes start from the usual number and scale with attendance.
+2. Leaders are the people who have waited longest since last leading.
+3. Everyone is matched to areas, avoiding their last two areas. Swaps then separate people who shared a group in the last two weeks.
+4. When absences or the student list change, the app proposes the smallest adjustment. Staff review it before saving.
+
+The database requires exactly one leader per area and one area per person, and rejects adding someone who is absent.
+
+## How on-demand duties are scheduled
+
+Water tank (`tank`) and scrap (`scrap`) duties have no fixed rhythm. Staff enter a date, places, and the number of people for each place.
+
+1. Take the people at the front of that duty's own queue, skipping anyone absent.
+2. Skip anyone with bathroom, tank, or scrap duty on the same day. The database enforces this too. Weekly cleaning does not count, because everyone joins it.
+3. Postpone anyone with another of these duties in the same week, but only if the substitute has had no more turns than they have. The queue wins over this preference. Bathroom cleaning follows the same two rules.
+
+A weekly area can be marked as scrap duty. It is then filled from the scrap queue, and those turns count there.
+
+A new place name is registered when the schedule is saved. Rounds use the same draft, publish, and correction steps as the other duties.
 
 Place names and announcement text are data entered in the app. They are never part of the code.
 

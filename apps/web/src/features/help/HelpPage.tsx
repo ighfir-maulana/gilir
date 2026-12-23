@@ -61,6 +61,33 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
   },
   {
     only: 'cleaning',
+    q: 'Membuat jadwal bersih-bersih mingguan',
+    steps: [
+      'Di Beranda, pilih tab bersih-bersih di bagian atas, lalu tekan "Buat jadwal".',
+      'Hilangkan centang area yang tidak dibersihkan minggu ini, lalu tekan "Buat jadwal".',
+      'Periksa susunannya, sahkan, lalu bagikan ke grup. Nama yang tebal adalah PJ.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Ada yang berhalangan ikut bersih-bersih',
+    steps: [
+      'Catat izin atau sakitnya di menu Santri.',
+      'Buka Beranda, tekan "Lihat perubahannya", lalu "Simpan penyesuaian". Kalau ia PJ, penggantinya dipilihkan.',
+      'Untuk menukar orang atau PJ, tekan "Ubah susunan", lalu tekan namanya.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Membuat piket tandon atau rosok',
+    steps: [
+      'Di Beranda, pilih tab Tandon atau Rosok, lalu tekan tombol "Buat".',
+      'Isi tanggal, tempat, dan jumlah orangnya. Orangnya dipilih otomatis dari yang paling lama belum kebagian.',
+      'Periksa, sahkan, lalu bagikan. Kalau ada yang berhalangan, tekan "Ganti santri", lalu tekan namanya.',
+    ],
+  },
+  {
+    only: 'cleaning',
     q: 'Mencatat kuras sebelum aplikasi dipakai (admin)',
     steps: [
       'Buka Riwayat, lalu tekan "Catat yang lalu".',
@@ -70,7 +97,7 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
   },
   {
     only: 'cleaning',
-    q: 'Mengubah tempat, hari, atau teks WhatsApp (admin)',
+    q: 'Mengubah tempat, area, hari, atau teks WhatsApp (admin)',
     steps: [
       'Buka Atur, lalu ubah bagian yang perlu. Hari dan tempat baru berlaku untuk jadwal yang dibuat setelahnya.',
     ],

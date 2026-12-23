@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { isOverdue } from '@/lib/chores';
+import { busyBetween, isOverdue, toChoreHistory } from '@/lib/chores';
 import { nowWib, todayWib } from '@/lib/dates';
+import type { ChoreKind } from '@/services/chores';
 import {
   useChorePlaces,
   useChoreRounds,
@@ -9,8 +10,8 @@ import {
   useUnavailabilities,
 } from '@/services/queries';
 
-/** Semua yang dibutuhkan layar piket kebersihan. */
-export function useChoreData() {
+/** Semua yang dibutuhkan layar satu jenis piket kebersihan. */
+export function useChoreData(kind: ChoreKind) {
   const students = useStudents();
   const periods = useUnavailabilities();
   const settings = useChoreSettings();
@@ -22,33 +23,51 @@ export function useChoreData() {
 
   const derived = useMemo(() => {
     const names = new Map((students.data ?? []).map((s) => [s.id, s.nickname]));
+    const ownPlaces = (places.data ?? []).filter((p) => p.kind === kind);
     const placeOrder = new Map((places.data ?? []).map((p, i) => [p.id, i]));
     const placeNames = new Map((places.data ?? []).map((p) => [p.id, p.name]));
+    // Rancangan yang lewat batas waktunya tidak pernah berlaku, jadi tidak dihitung giliran.
+    // Urutan tempat selalu sama dengan urutan di menu Atur.
+    const allRounds = (rounds.data ?? [])
+      .filter((r) => r.status === 'published' || !isOverdue(r, now))
+      .map((r) => ({
+        ...r,
+        slots: [...r.slots].sort(
+          (a, b) =>
+            (placeOrder.get(a.placeId) ?? 0) - (placeOrder.get(b.placeId) ?? 0) ||
+            Number(b.isLead) - Number(a.isLead) ||
+            (names.get(a.studentId) ?? '').localeCompare(names.get(b.studentId) ?? '', 'id'),
+        ),
+      }));
+    const scrapAreaIds = new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id));
     return {
       activeIds: (students.data ?? []).filter((s) => s.status === 'active').map((s) => s.id),
       nameOf: (id: string) => names.get(id) ?? 'Santri tidak dikenal',
       placeOf: (id: string) => placeNames.get(id) ?? 'Tempat tidak dikenal',
-      activePlaces: (places.data ?? []).filter((p) => p.is_active),
-      // Rancangan yang lewat batas waktunya tidak pernah berlaku, jadi tidak dihitung giliran.
-      // Urutan tempat selalu sama dengan urutan di menu Atur.
-      rounds: (rounds.data ?? [])
-        .filter((r) => r.status === 'published' || !isOverdue(r, now))
-        .map((r) => ({
-          ...r,
-          slots: [...r.slots].sort(
-            (a, b) => (placeOrder.get(a.placeId) ?? 0) - (placeOrder.get(b.placeId) ?? 0),
-          ),
-        })),
+      activePlaces: ownPlaces.filter((p) => p.is_active),
+      places: ownPlaces,
+      rounds: allRounds.filter((r) => r.kind === kind),
+      scrapAreaIds,
+      /** CR-12: rosok sebagai area mingguan mengisi antrean rosok yang sama. */
+      extraHistory:
+        kind === 'scrap'
+          ? toChoreHistory(allRounds.filter((r) => r.kind === 'weekly')).filter((h) =>
+              scrapAreaIds.has(h.placeId),
+            )
+          : [],
+      scrapHistory: toChoreHistory(allRounds.filter((r) => r.kind === 'scrap')),
+      busyBetween: (from: string, to: string) => busyBetween(allRounds, kind, from, to),
     };
-  }, [students.data, places.data, rounds.data, now]);
+  }, [students.data, places.data, rounds.data, now, kind]);
 
   return {
+    kind,
     today: todayWib(),
     now,
     isLoading: queries.some((q) => q.isLoading),
     error: queries.find((q) => q.error)?.error ?? null,
     periods: periods.data ?? [],
-    settings: settings.data ?? null,
+    settings: settings.data?.find((s) => s.kind === kind) ?? null,
     ...derived,
   };
 }

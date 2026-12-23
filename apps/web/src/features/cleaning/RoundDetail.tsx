@@ -9,6 +9,8 @@ import { deleteChoreRounds, type ChoreRound } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import { ReplaceChoreDialog } from './ReplaceChoreDialog';
 import { RoundTable } from './RoundTable';
+import { WeeklyPersonDialog } from './WeeklyPersonDialog';
+import { WeeklyTable } from './WeeklyTable';
 import type { ChoreData } from './useChoreData';
 
 const DELETE_REASONS = ['Tanggalnya salah', 'Piketnya tidak jadi', 'Salah catat'] as const;
@@ -26,7 +28,7 @@ export function RoundDetail({
   const { isAdmin } = useSignedIn();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
-  const [replacing, setReplacing] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ placeId: string; studentId: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [reason, setReason] = useState<string>(DELETE_REASONS[0]);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +36,13 @@ export function RoundDetail({
 
   const isDraft = round.status === 'draft';
   const isPast = round.due_on < data.today;
+  const weekly = round.kind === 'weekly';
+  const pickStudent = (id: string) =>
+    setPicked(round.slots.find((s) => s.studentId === id) ?? null);
+  const pickPlace = (id: string) => setPicked(round.slots.find((s) => s.placeId === id) ?? null);
+  const away = isPast
+    ? {}
+    : { awayIds: unavailableBetween(data.periods, round.starts_on, round.due_on) };
   const canEdit = isAdmin || !isPast;
   const canDelete = isAdmin || isDraft;
 
@@ -49,14 +58,21 @@ export function RoundDetail({
 
   return (
     <div>
-      <RoundTable
-        round={round}
-        data={data}
-        {...(!isPast && {
-          awayIds: unavailableBetween(data.periods, round.starts_on, round.due_on),
-        })}
-        {...(editing && { onReplace: setReplacing })}
-      />
+      {round.kind !== 'bathroom' ? (
+        <WeeklyTable
+          round={round}
+          data={data}
+          {...away}
+          {...(editing && { onPick: pickStudent })}
+        />
+      ) : (
+        <RoundTable
+          round={round}
+          data={data}
+          {...away}
+          {...(editing && { onReplace: pickPlace })}
+        />
+      )}
       <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
         {onShare && (
           <Button onClick={onShare} className="min-h-12 sm:min-h-11">
@@ -71,7 +87,13 @@ export function RoundDetail({
             className="min-h-12 sm:min-h-11"
           >
             <UserRoundPen className="size-5" aria-hidden />
-            {editing ? 'Selesai mengganti' : isPast ? 'Koreksi nama' : 'Ganti santri'}
+            {editing
+              ? 'Selesai mengubah'
+              : isPast
+                ? 'Koreksi nama'
+                : weekly
+                  ? 'Ubah susunan'
+                  : 'Ganti santri'}
           </Button>
         )}
         {canDelete && (
@@ -83,18 +105,33 @@ export function RoundDetail({
       </div>
       {editing && (
         <p className="mt-2 text-ink-soft" role="status">
-          Tekan <strong>Ganti</strong> di samping nama yang{' '}
-          {isPast ? 'ternyata tidak bertugas' : 'berhalangan'}.
+          {round.kind !== 'bathroom' ? (
+            `Tekan nama yang mau ${weekly ? 'diubah' : 'diganti'}.`
+          ) : (
+            <>
+              Tekan <strong>Ganti</strong> di samping nama yang{' '}
+              {isPast ? 'ternyata tidak bertugas' : 'berhalangan'}.
+            </>
+          )}
         </p>
       )}
 
-      {replacing && (
+      {picked && weekly && (
+        <WeeklyPersonDialog
+          round={round}
+          studentId={picked.studentId}
+          data={data}
+          onClose={() => setPicked(null)}
+        />
+      )}
+      {picked && !weekly && (
         <ReplaceChoreDialog
           round={round}
-          placeId={replacing}
+          placeId={picked.placeId}
+          studentId={picked.studentId}
           data={data}
           onDone={() => setEditing(false)}
-          onClose={() => setReplacing(null)}
+          onClose={() => setPicked(null)}
         />
       )}
       {deleting && (
@@ -106,7 +143,7 @@ export function RoundDetail({
           <p className="text-ink-soft">
             {isDraft
               ? 'Susunan namanya hilang, tetapi Anda bisa membuat jadwal baru kapan saja.'
-              : 'Nama-nama di sini tidak lagi dihitung sudah mendapat giliran. Kalau hanya satu orang yang berhalangan, cukup pakai "Ganti santri".'}
+              : 'Nama-nama di sini tidak lagi dihitung sudah mendapat giliran. Kalau hanya satu orang yang berhalangan, tidak perlu dihapus.'}
           </p>
           {!isDraft && (
             <div className="mt-4">

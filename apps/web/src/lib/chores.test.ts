@@ -2,13 +2,21 @@ import { describe, expect, it } from 'vitest';
 import type { ChoreRound } from '@/services/chores';
 import type { Unavailability } from '@/services/api';
 import {
+  adminStep,
+  busyBetween,
+  incidentalTemplate,
+  renderIncidentalText,
+  changeWeekly,
   CHORE_TEMPLATE,
   choreSteps,
   isOverdue,
   nextStart,
   renderChoreText,
+  renderWeeklyText,
+  WEEKLY_TEMPLATE,
   replacementOptions,
 } from './chores';
+import { matchNames } from './names';
 import { missingPlaceholders } from './waTemplate';
 
 const round = (
@@ -29,7 +37,7 @@ const round = (
   published_by: null,
   created_by: 'x',
   created_at: '',
-  slots: people.map((studentId, i) => ({ placeId: `p${i}`, studentId })),
+  slots: people.map((studentId, i) => ({ placeId: `p${i}`, studentId, isLead: true })),
 });
 const away = (student_id: string, starts_on: string, ends_on: string | null) =>
   ({ student_id, starts_on, ends_on }) as Unavailability;
@@ -42,7 +50,6 @@ const base = {
   placeCount: 2,
   activeIds: ['a', 'b', 'c', 'd', 'e'],
   periods: [],
-  admins: null,
 };
 
 describe('waktu', () => {
@@ -86,7 +93,7 @@ describe('replacementOptions', () => {
     round(TUESDAY, ['a', 'b']),
     round('2026-12-29', ['c', 'x']),
   ];
-  const options = (periods: Unavailability[] = []) =>
+  const options = (periods: Unavailability[] = [], busy: string[] = []) =>
     replacementOptions({
       ...base,
       round: rounds[1]!,
@@ -95,6 +102,8 @@ describe('replacementOptions', () => {
       rounds,
       periods,
       nameOf: (id) => id.toUpperCase(),
+      extraHistory: [],
+      busyIds: new Set(busy),
     });
 
   it('CR-03: mengutamakan tukar giliran dengan jadwal berikutnya', () => {
@@ -141,5 +150,151 @@ describe('renderChoreText', () => {
     const text = renderChoreText('tidak dipakai', [message, message]);
     expect(text.match(/Kamar 1 : Ahmad/g)).toHaveLength(2);
     expect(text).not.toContain('tidak dipakai');
+  });
+});
+
+describe('bersih mingguan', () => {
+  const slot = (placeId: string, studentId: string, isLead = false) => ({
+    placeId,
+    studentId,
+    isLead,
+  });
+  const slots = [slot('p0', 'a', true), slot('p0', 'b'), slot('p1', 'c', true), slot('p1', 'd')];
+  const week: ChoreRound = {
+    ...round(TUESDAY, []),
+    kind: 'weekly',
+    due_on: TUESDAY,
+    due_time: '23:59:00',
+    slots,
+  };
+  const steps = (input: Partial<Parameters<typeof choreSteps>[0]>) =>
+    choreSteps({
+      ...base,
+      rounds: [week],
+      activeIds: ['a', 'b', 'c', 'd'],
+      weeklyPlaces: [
+        { placeId: 'p0', people: 2 },
+        { placeId: 'p1', people: 2 },
+      ],
+      ...input,
+    });
+
+  it('CR-08: meminta penyesuaian untuk yang berhalangan dan yang belum tercantum', () => {
+    expect(steps({})).toEqual([]);
+    const [step] = steps({
+      activeIds: ['a', 'b', 'c', 'd', 'e'],
+      periods: [away('a', TUESDAY, null)],
+    });
+    if (step?.kind !== 'adjust') throw new Error('seharusnya menyesuaikan');
+    const { removed, added, slots: next } = step.items[0]!.adjustment;
+    expect([removed, added]).toEqual([['a'], ['e']]);
+    expect(next).toEqual([
+      slot('p0', 'b', true),
+      slot('p0', 'e'),
+      slot('p1', 'c', true),
+      slot('p1', 'd'),
+    ]);
+  });
+
+  it('CR-05: orang baru tidak mendapat area yang sama di minggu-minggu berikutnya', () => {
+    const second = { ...week, id: 'w2', starts_on: '2026-12-29', due_on: '2026-12-29' };
+    const [step] = steps({ rounds: [week, second], activeIds: ['a', 'b', 'c', 'd', 'e'] });
+    if (step?.kind !== 'adjust') throw new Error('seharusnya menyesuaikan');
+    const places = step.items.map(
+      (i) => i.adjustment.slots.find((s) => s.studentId === 'e')!.placeId,
+    );
+    expect(new Set(places).size).toBe(2);
+  });
+
+  it('mengubah susunan tanpa pernah meninggalkan area tanpa PJ', () => {
+    const change = (c: Parameters<typeof changeWeekly>[0]['change']) =>
+      [...changeWeekly({ slots, date: TUESDAY, history: [], change: c })].sort(
+        (a, b) =>
+          a.placeId.localeCompare(b.placeId) ||
+          'dabc'.indexOf(a.studentId) - 'dabc'.indexOf(b.studentId),
+      );
+    expect(change({ type: 'swap', studentId: 'a', withId: 'd' })).toEqual([
+      slot('p0', 'd', true),
+      slot('p0', 'b'),
+      slot('p1', 'a'),
+      slot('p1', 'c', true),
+    ]);
+    expect(change({ type: 'lead', studentId: 'b' }).slice(0, 2)).toEqual([
+      slot('p0', 'a'),
+      slot('p0', 'b', true),
+    ]);
+    expect(change({ type: 'move', studentId: 'a', placeId: 'p1' })).toEqual([
+      slot('p0', 'b', true),
+      slot('p1', 'd'),
+      slot('p1', 'a'),
+      slot('p1', 'c', true),
+    ]);
+    expect(change({ type: 'remove', studentId: 'c' })).toEqual([
+      ...slots.slice(0, 2),
+      slot('p1', 'd', true),
+    ]);
+  });
+
+  it('menulis pengumuman per area dengan PJ tebal di atas', () => {
+    const message = {
+      starts_on: TUESDAY,
+      areas: [{ name: 'Tangga', note: 'Bawa kain', people: ['Ahmad', 'Budi'] }],
+    };
+    expect(missingPlaceholders(WEEKLY_TEMPLATE.starter, WEEKLY_TEMPLATE)).toEqual([]);
+    expect(renderWeeklyText(WEEKLY_TEMPLATE.starter, [message])).toContain(
+      'Selasa 22 Desember 2026\n\n*Tangga:*\nBawa kain\n*Ahmad*\nBudi\n\n',
+    );
+    expect(renderWeeklyText('x', [message, message])).not.toContain('Bawa kain');
+  });
+
+  it('membaca nama dari pengumuman lama', () => {
+    const people = [
+      { id: '1', name: 'Ahmad' },
+      { id: '2', name: 'Budi Kecil' },
+    ];
+    expect(matchNames('*Ahmad* (PJ)\n2. budi  kecil\n\nCandra', people)).toEqual({
+      ids: ['1', '2'],
+      unknown: ['Candra'],
+    });
+  });
+});
+
+describe('adminStep', () => {
+  it('meminta admin kedua yang benar-benar sudah masuk', () => {
+    const admin = (name: string, hasSignedIn: boolean) => ({ name, hasSignedIn });
+    expect(adminStep([admin('A', true), admin('B', true)])).toBeNull();
+    expect(adminStep([admin('A', true), admin('B', false)])?.waitingFor).toBe('B');
+    expect(adminStep([admin('A', true)])?.waitingFor).toBeNull();
+  });
+});
+
+describe('tandon dan rosok', () => {
+  it('CR-04: yang punya piket lain di hari itu tidak bisa dipilih', () => {
+    const kuras = round(TUESDAY, ['a', 'b']);
+    const mingguan: ChoreRound = { ...round(TUESDAY, ['c']), kind: 'weekly' };
+    const all = [kuras, mingguan];
+    expect(busyBetween(all, 'tank', '2026-12-24', '2026-12-24')).toEqual(new Set(['a', 'b']));
+    expect(busyBetween(all, 'tank', '2026-12-25', '2026-12-25').size).toBe(0);
+    expect(busyBetween(all, 'bathroom', TUESDAY, TUESDAY).size).toBe(0);
+  });
+
+  it('tidak mengingatkan untuk membuat jadwal, tetapi tetap meminta pengganti', () => {
+    const tank: ChoreRound = { ...round('2026-12-29', ['a', 'b']), kind: 'tank' };
+    const steps = (rounds: ChoreRound[], periods: Unavailability[] = []) =>
+      choreSteps({ ...base, placeCount: 0, incidental: true, rounds, periods }).map((s) => s.kind);
+    expect(steps([])).toEqual([]);
+    expect(steps([{ ...tank, status: 'draft' }])).toEqual(['approve']);
+    expect(steps([tank], [away('a', '2026-12-29', null)])).toEqual(['replace']);
+  });
+
+  it('menulis pengumuman per tempat', () => {
+    const spec = incidentalTemplate('tank');
+    expect(missingPlaceholders(spec.starter, spec)).toEqual([]);
+    expect(
+      renderIncidentalText(spec.starter, {
+        starts_on: TUESDAY,
+        areas: [{ name: 'Tandon 1', people: ['Ahmad', 'Budi'] }],
+      }),
+    ).toContain('*PIKET TANDON*\nSelasa 22 Desember 2026\n\n*Tandon 1:*\nAhmad\nBudi\n');
   });
 });

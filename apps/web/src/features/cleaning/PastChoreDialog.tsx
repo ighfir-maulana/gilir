@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice, SelectField } from '@/components/ui';
-import { isOverdue } from '@/lib/chores';
-import { addDays, weekdayOf } from '@/lib/dates';
+import { isOverdue, lastFreeDate } from '@/lib/chores';
+import { addDays } from '@/lib/dates';
 import { recordPastChore } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';
@@ -10,12 +10,7 @@ import type { ChoreData } from './useChoreData';
 /** Piket sebelum aplikasi dipakai, supaya antreannya tidak mulai dari nol. */
 export function PastChoreDialog({ data, onClose }: { data: ChoreData; onClose: () => void }) {
   const toast = useToast();
-  const [date, setDate] = useState(() => {
-    const taken = new Set(data.rounds.map((r) => r.starts_on));
-    let d = addDays(data.today, -1);
-    while (weekdayOf(d) !== data.settings?.start_weekday || taken.has(d)) d = addDays(d, -1);
-    return d;
-  });
+  const [date, setDate] = useState(() => lastFreeDate(data));
   const [people, setPeople] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const save = useInvalidatingMutation(recordPastChore);
@@ -29,7 +24,7 @@ export function PastChoreDialog({ data, onClose }: { data: ChoreData; onClose: (
     event.preventDefault();
     setError(null);
     try {
-      await save.mutateAsync({ date, slots });
+      await save.mutateAsync({ kind: 'bathroom', date, slots });
       const due_on = addDays(date, data.settings?.due_days ?? 0);
       const due_time = data.settings?.due_time ?? '00:00';
       toast(

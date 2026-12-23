@@ -2,7 +2,7 @@ import { minCostMatching } from './matching';
 import type { NightDate, Result } from './types';
 
 /** Berubah setiap kali hasil pembagian bisa berbeda untuk masukan yang sama. */
-export const CHORE_ALGORITHM_VERSION = '1.0.0';
+export const CHORE_ALGORITHM_VERSION = '1.1.0';
 
 /** CR-05: tempat yang sama tidak berulang dalam sekian giliran terakhir orang itu. */
 export const PLACE_LOOKBACK = 2;
@@ -28,10 +28,12 @@ export interface ChoreRecord {
 
 export interface GenerateChoreInput {
   readonly date: NightDate;
-  /** Satu orang per tempat. */
+  /** Satu entri per orang yang dibutuhkan; tempat boleh berulang bila dikerjakan beberapa orang. */
   readonly placeIds: readonly string[];
   readonly activeStudentIds: readonly string[];
   readonly unavailableIds: ReadonlySet<string>;
+  /** CR-04: sudah punya piket bergiliran lain di minggu yang sama; sebisanya ditunda. */
+  readonly avoidIds?: ReadonlySet<string>;
   /** Riwayat jenis piket yang sama saja: tiap jenis punya antrean sendiri (CR-01). */
   readonly history: readonly ChoreAssignment[];
   readonly random: () => number;
@@ -60,7 +62,31 @@ export function compareChoreTurn(a: ChoreRecord, b: ChoreRecord): number {
   return (a.lastDate ?? '').localeCompare(b.lastDate ?? '') || a.total - b.total;
 }
 
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
+interface Candidate {
+  readonly studentId: string;
+  readonly record: ChoreRecord;
+}
+
+/**
+ * Mengambil yang terdepan. Yang sudah punya piket lain minggu itu (CR-04) ditunda hanya bila ada
+ * pengganti yang jumlah gilirannya tidak lebih banyak, supaya antrean (CR-01) tetap adil. Yang
+ * ditunda tetap di depan untuk berikutnya.
+ */
+function pickFromQueue(
+  queue: readonly Candidate[],
+  size: number,
+  avoidIds: ReadonlySet<string>,
+): Candidate[] {
+  const spare = queue.slice(size).filter((c) => !avoidIds.has(c.studentId));
+  return queue.slice(0, size).map((candidate) => {
+    if (!avoidIds.has(candidate.studentId)) return candidate;
+    const index = spare.findIndex((c) => c.record.total <= candidate.record.total);
+    return index < 0 ? candidate : spare.splice(index, 1)[0]!;
+  });
+}
+
+/** Dipakai bersama pembagi mingguan; tidak diekspor dari paket. */
+export function shuffle<T>(items: readonly T[], random: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -70,7 +96,7 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
 }
 
 /** Hindari tempat yang baru dikerjakan; setelah itu pilih yang paling jarang ia kerjakan. */
-function placeCost(record: ChoreRecord, placeId: string): number {
+export function placeCost(record: ChoreRecord, placeId: string): number {
   const recent = record.places.slice(0, PLACE_LOOKBACK).includes(placeId);
   return (recent ? 10_000 : 0) + record.places.filter((p) => p === placeId).length;
 }
@@ -88,25 +114,26 @@ export function generateChore(
     };
   }
 
-  const picked = shuffle(eligible, random)
+  const queue = shuffle(eligible, random)
     .map((studentId) => ({ studentId, record: choreRecord(history, studentId, date) }))
-    .sort((a, b) => compareChoreTurn(a.record, b.record))
-    .slice(0, placeIds.length);
+    .sort((a, b) => compareChoreTurn(a.record, b.record));
+  const picked = pickFromQueue(queue, placeIds.length, input.avoidIds ?? new Set());
   const jobs = minCostMatching(
     picked.map(({ record }) => placeIds.map((place) => placeCost(record, place))),
   );
-  const studentAt = new Map(jobs.map((job, i) => [placeIds[job]!, picked[i]!.studentId]));
+  const studentAt = new Map(jobs.map((job, i) => [job, picked[i]!.studentId]));
   return {
     ok: true,
-    value: placeIds.map((placeId) => ({ placeId, studentId: studentAt.get(placeId)! })),
+    value: placeIds.map((placeId, seat) => ({ placeId, studentId: studentAt.get(seat)! })),
   };
 }
 
 /** Beberapa putaran berantai: hasil putaran sebelumnya menjadi riwayat putaran berikutnya. */
 export function generateChoreRange(
-  input: Omit<GenerateChoreInput, 'date' | 'unavailableIds'> & {
+  input: Omit<GenerateChoreInput, 'date' | 'unavailableIds' | 'avoidIds'> & {
     readonly dates: readonly NightDate[];
     readonly unavailableOn: (date: NightDate) => ReadonlySet<string>;
+    readonly avoidOn?: (date: NightDate) => ReadonlySet<string>;
   },
 ): Result<readonly { date: NightDate; slots: readonly ChoreSlot[] }[], InsufficientStudents> {
   const history = [...input.history];
@@ -117,6 +144,7 @@ export function generateChoreRange(
       date,
       history,
       unavailableIds: input.unavailableOn(date),
+      ...(input.avoidOn && { avoidIds: input.avoidOn(date) }),
     });
     if (!result.ok) return result;
     rounds.push({ date, slots: result.value });

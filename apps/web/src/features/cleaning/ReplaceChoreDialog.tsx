@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Notice, SelectField } from '@/components/ui';
-import { replacementOptions, type ReplacementOption } from '@/lib/chores';
+import { isIncidental, replacementOptions, type ReplacementOption } from '@/lib/chores';
 import { formatWaDate } from '@/lib/dates';
-import { replaceInChore, type ChoreRound } from '@/services/chores';
+import { replaceInChore, reviseChoreRound, type ChoreRound } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';
 
@@ -20,19 +20,22 @@ const SUGGESTED = 5;
 export function ReplaceChoreDialog({
   round,
   placeId,
+  studentId: initialStudent,
   data,
   onDone,
   onClose,
 }: {
   round: ChoreRound;
   placeId: string;
+  studentId: string;
   data: ChoreData;
   onDone?: () => void;
   onClose: () => void;
 }) {
   const toast = useToast();
   // Orangnya dikunci saat dialog dibuka, agar perubahan dari pengurus lain ketahuan.
-  const [studentId] = useState(() => round.slots.find((s) => s.placeId === placeId)?.studentId);
+  const [studentId] = useState(initialStudent);
+  const incidental = isIncidental(round.kind);
   const isPast = round.due_on < data.today;
   const reasons = isPast ? PAST_REASONS : REASONS;
   const [mode, setMode] = useState<'replace' | 'swap'>('replace');
@@ -41,13 +44,35 @@ export function ReplaceChoreDialog({
   const [chosen, setChosen] = useState<string | null>(null);
   const [reason, setReason] = useState<string>(reasons[0]);
   const [error, setError] = useState<string | null>(null);
-  const save = useInvalidatingMutation(replaceInChore);
+  const save = useInvalidatingMutation(async (pick: ReplacementOption) =>
+    incidental
+      ? reviseChoreRound({
+          round,
+          slots: round.slots.map((s) =>
+            s.studentId === studentId ? { ...s, studentId: pick.studentId } : s,
+          ),
+          reason,
+        })
+      : replaceInChore({
+          round,
+          placeId,
+          studentId: pick.studentId,
+          reason,
+          later: pick.later,
+        }),
+  );
 
-  const name = data.nameOf(studentId ?? '');
+  const name = data.nameOf(studentId);
   const pool = useMemo<ReplacementOption[]>(
     () =>
       mode === 'replace'
-        ? replacementOptions({ ...data, round, placeId, studentId: studentId ?? '' })
+        ? replacementOptions({
+            ...data,
+            round,
+            placeId,
+            studentId,
+            busyIds: data.busyBetween(round.starts_on, round.due_on),
+          })
         : round.slots
             .filter((s) => s.placeId !== placeId)
             .map((s) => ({
@@ -59,8 +84,8 @@ export function ReplaceChoreDialog({
     [mode, data, round, placeId, studentId, name],
   );
 
-  const current = round.slots.find((s) => s.placeId === placeId)?.studentId;
-  if (current !== studentId && !save.isPending) {
+  const stillThere = round.slots.some((s) => s.placeId === placeId && s.studentId === studentId);
+  if (!stillThere && !save.isPending) {
     return (
       <Dialog open onClose={onClose} title={`Ganti ${name}`}>
         <Notice tone="warn">
@@ -93,13 +118,7 @@ export function ReplaceChoreDialog({
     if (!pick) return;
     setError(null);
     try {
-      await save.mutateAsync({
-        round,
-        placeId,
-        studentId: pick.studentId,
-        reason,
-        later: pick.later,
-      });
+      await save.mutateAsync(pick);
       toast(
         pick.later
           ? `${name} dan ${pickName} bertukar giliran.`
@@ -120,24 +139,26 @@ export function ReplaceChoreDialog({
         {data.placeOf(placeId)}, {formatWaDate(round.starts_on)}
       </p>
 
-      <div role="group" aria-label="Cara mengganti" className="mt-4 grid grid-cols-2 gap-2">
-        {(
-          [
-            ['replace', 'Santri lain'],
-            ['swap', 'Tukar tempat'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => changeMode(value)}
-            className={`min-h-11 rounded-lg border px-2 font-semibold ${mode === value ? 'border-ink bg-ink text-white' : 'border-control bg-paper'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!incidental && (
+        <div role="group" aria-label="Cara mengganti" className="mt-4 grid grid-cols-2 gap-2">
+          {(
+            [
+              ['replace', 'Santri lain'],
+              ['swap', 'Tukar tempat'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => changeMode(value)}
+              className={`min-h-11 rounded-lg border px-2 font-semibold ${mode === value ? 'border-ink bg-ink text-white' : 'border-control bg-paper'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {mode === 'replace' && (
         <input

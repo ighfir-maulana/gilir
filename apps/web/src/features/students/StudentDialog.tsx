@@ -87,7 +87,9 @@ export function StudentDialog({
       () =>
         addUnavailability({ student_id: student.id, kind, starts_on: startsOn, ends_on: endsOn }),
       affected.length > 0
-        ? `Dicatat. Cari pengganti ${student.nickname} di Beranda.`
+        ? isSecurity
+          ? `Dicatat. Cari pengganti ${student.nickname} di Beranda.`
+          : 'Dicatat. Buka Beranda untuk menyesuaikan jadwalnya.'
         : `${KIND_LABEL[kind]} ${student.nickname} dicatat.`,
     );
   }

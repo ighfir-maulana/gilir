@@ -1,4 +1,5 @@
 import { ChevronRight, Plus } from 'lucide-react';
+import type { ChoreKind } from '@/services/chores';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { choreRecord, SHIFTS } from '@gilir/scheduler';
@@ -62,16 +63,46 @@ export function StudentsPage() {
   const chores = useMemo(() => {
     const placeOf = new Map((places.data ?? []).map((p) => [p.id, p.name]));
     const published = (rounds.data ?? []).filter((r) => r.status === 'published');
-    return { placeOf, published, history: toChoreHistory(published) };
+    const historyOf = (kind: ChoreKind) => toChoreHistory(published.filter((x) => x.kind === kind));
+    return {
+      placeOf,
+      published,
+      bathroom: historyOf('bathroom'),
+      weekly: historyOf('weekly'),
+      tank: historyOf('tank'),
+      scrap: historyOf('scrap'),
+      scrapAreas: new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id)),
+    };
   }, [places.data, rounds.data]);
   /** Keterangan di bawah nama untuk sie kebersihan. */
   const choreText = (id: string) => {
-    const record = choreRecord(chores.history, id, '9999-12-31');
-    if (!record.lastDate) return 'Belum pernah menguras';
-    const where = `${formatShortDate(record.lastDate)} di ${chores.placeOf.get(record.places[0]!)}`;
-    return record.lastDate >= today
-      ? `Akan menguras ${where}, giliran ke-${record.total}`
-      : `Sudah menguras ${record.total} kali, terakhir ${where}`;
+    const kuras = choreRecord(chores.bathroom, id, '9999-12-31');
+    const when = (record: typeof kuras) =>
+      `${formatShortDate(record.lastDate!)} di ${chores.placeOf.get(record.places[0]!)}`;
+    const parts = [
+      !kuras.lastDate
+        ? 'Belum pernah menguras.'
+        : kuras.lastDate >= today
+          ? `Akan menguras ${when(kuras)}, giliran ke-${kuras.total}.`
+          : `Sudah menguras ${kuras.total} kali, terakhir ${when(kuras)}.`,
+    ];
+    const weekly = chores.weekly
+      .filter((h) => h.studentId === id)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const next = weekly.find((h) => h.date >= today) ?? weekly.at(-1);
+    if (next) {
+      const led = weekly.filter((h) => h.isLead && h.date < today).length;
+      parts.push(
+        `Bersih-bersih ${formatShortDate(next.date)} di ${chores.placeOf.get(next.placeId)}${next.isLead ? ' sebagai PJ' : ''}. ${led > 0 ? `Sudah ${led} kali` : 'Belum pernah'} jadi PJ.`,
+      );
+    }
+    const tank = choreRecord(chores.tank, id, '9999-12-31').total;
+    const scrap =
+      choreRecord(chores.scrap, id, '9999-12-31').total +
+      chores.weekly.filter((h) => h.studentId === id && chores.scrapAreas.has(h.placeId)).length;
+    if (tank > 0) parts.push(`Tandon ${tank} kali.`);
+    if (scrap > 0) parts.push(`Rosok ${scrap} kali.`);
+    return parts.join(' ');
   };
 
   const rows = useMemo(() => {

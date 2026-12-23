@@ -3,29 +3,40 @@ import { useMemo, useState } from 'react';
 import { AuditTrail } from '@/components/AuditTrail';
 import { Button, Loading, Notice, PageTitle } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
-import { isOverdue, toChoreHistory } from '@/lib/chores';
+import { CHORE_WORDS, isIncidental, isOverdue, roundSummary, toChoreHistory } from '@/lib/chores';
 import { addDays, formatWaDate } from '@/lib/dates';
+import { ChoreTabs, useChoreKind } from './ChoreTabs';
+import { IncidentalPastDialog } from './IncidentalDialog';
 import { PastChoreDialog } from './PastChoreDialog';
 import { RoundDetail } from './RoundDetail';
 import { useChoreData } from './useChoreData';
+import { WeeklyPastDialog } from './WeeklyPastDialog';
 
 const SHOWN = 12;
 
 export function ChoreHistoryPage() {
   const { isAdmin } = useSignedIn();
-  const data = useChoreData();
+  const [kind, setKind] = useChoreKind();
+  const data = useChoreData(kind);
+  const weekly = kind === 'weekly';
+  const words = CHORE_WORDS[kind];
   const [recording, setRecording] = useState(false);
   const [all, setAll] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  /** Jumlah giliran tiap santri aktif, dari jadwal sah yang sudah mulai. */
+  /** Jumlah giliran (mingguan: giliran PJ) tiap santri aktif dari jadwal sah yang sudah mulai. */
   const range = useMemo(() => {
-    const history = toChoreHistory(data.rounds.filter((r) => r.status === 'published'));
+    const history = [
+      ...toChoreHistory(data.rounds.filter((r) => r.status === 'published')).filter(
+        (h) => data.kind !== 'weekly' || h.isLead,
+      ),
+      ...data.extraHistory,
+    ];
     const tomorrow = addDays(data.today, 1);
     const totals = data.activeIds.map((id) => choreRecord(history, id, tomorrow).total);
     const max = Math.max(0, ...totals);
     return max === 0 ? null : { min: Math.min(...totals), max };
-  }, [data.rounds, data.activeIds, data.today]);
+  }, [data.rounds, data.extraHistory, data.activeIds, data.today, data.kind]);
 
   if (data.isLoading) return <Loading />;
   if (data.error) return <Notice tone="danger">{data.error.message}</Notice>;
@@ -40,25 +51,29 @@ export function ChoreHistoryPage() {
       <PageTitle
         action={
           isAdmin &&
-          data.activePlaces.length > 0 && (
+          (isIncidental(kind) || data.activePlaces.length > 0) && (
             <Button variant="secondary" onClick={() => setRecording(true)}>
               Catat yang lalu
             </Button>
           )
         }
       >
-        Riwayat kuras
+        Riwayat
       </PageTitle>
+
+      <ChoreTabs kind={kind} onChange={setKind} />
 
       {range && (
         <section aria-labelledby="keadilan" className="rounded-2xl bg-paper p-5">
           <h2 id="keadilan" className="text-lg font-bold">
-            {range.max - range.min <= 1 ? 'Pembagian giliran merata' : 'Jumlah giliran belum sama'}
+            {range.max - range.min <= 1
+              ? `Giliran ${words.turn} merata`
+              : `Jumlah giliran ${words.turn} belum sama`}
           </h2>
           <p className="mt-1 text-ink-soft">
             {range.min === range.max
-              ? `Setiap santri aktif sudah menguras ${range.min} kali.`
-              : `Santri aktif sudah menguras antara ${range.min} dan ${range.max} kali. Santri baru atau yang lama izin wajar lebih sedikit.`}
+              ? `Setiap santri aktif sudah ${words.did} ${range.min} kali.`
+              : `Santri aktif sudah ${words.did} antara ${range.min} dan ${range.max} kali. Santri baru atau yang lama izin wajar lebih sedikit.`}
           </p>
         </section>
       )}
@@ -91,9 +106,7 @@ export function ChoreHistoryPage() {
                 {openId === r.id ? (
                   <RoundDetail round={r} data={data} />
                 ) : (
-                  <p className="text-ink-soft">
-                    {r.slots.map((s) => data.nameOf(s.studentId)).join(', ')}
-                  </p>
+                  <p className="text-ink-soft">{roundSummary(r, data)}</p>
                 )}
               </li>
             ))}
@@ -107,7 +120,13 @@ export function ChoreHistoryPage() {
       </section>
 
       {isAdmin && <AuditTrail nameOf={data.nameOf} />}
-      {recording && <PastChoreDialog data={data} onClose={() => setRecording(false)} />}
+      {recording && weekly && <WeeklyPastDialog data={data} onClose={() => setRecording(false)} />}
+      {recording && isIncidental(kind) && (
+        <IncidentalPastDialog data={data} onClose={() => setRecording(false)} />
+      )}
+      {recording && kind === 'bathroom' && (
+        <PastChoreDialog data={data} onClose={() => setRecording(false)} />
+      )}
     </>
   );
 }

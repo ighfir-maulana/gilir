@@ -2,57 +2,63 @@ import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui';
-import { formatWaDate } from '@/lib/dates';
-import type { PastDuty } from './pastDuties';
 
 const VISIBLE = 3;
 
-/** FR-2.4: dasar hitungan "terakhir jaga". Yang diubah catatannya, bukan hasil hitungannya. */
+export interface DutyItem {
+  readonly key: string;
+  readonly title: string;
+  readonly detail: string;
+  /** Catatan admin diubah di sini; yang berasal dari jadwal dikoreksi di Riwayat. */
+  readonly edit: (() => void) | { readonly href: string };
+}
+
+/** FR-2.4: dasar hitungan giliran. Yang diubah catatannya, bukan hasil hitungannya. */
 export function DutySection({
-  duties,
+  heading,
+  empty,
+  addLabel,
+  items,
   canEdit,
   onAdd,
-  onEdit,
 }: {
-  duties: readonly PastDuty[];
+  heading: string;
+  empty: string;
+  addLabel: string;
+  items: readonly DutyItem[];
   canEdit: boolean;
   onAdd: () => void;
-  onEdit: (duty: PastDuty) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? duties : duties.slice(0, VISIBLE);
+  const visible = showAll ? items : items.slice(0, VISIBLE);
   const action =
     'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 font-semibold text-daun hover:bg-daun/10';
 
   return (
-    <section aria-labelledby="jaga-terakhir" className="mt-5 border-t border-line pt-4">
-      <h3 id="jaga-terakhir" className="font-bold">
-        Jaga terakhir
+    <section aria-labelledby="tugas-terakhir" className="mt-5 border-t border-line pt-4">
+      <h3 id="tugas-terakhir" className="font-bold">
+        {heading}
       </h3>
-      {duties.length === 0 ? (
-        <p className="mt-1 text-ink-soft">Belum ada catatan jaga.</p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-ink-soft">{empty}</p>
       ) : (
         <ul className="mt-1 divide-y divide-line">
-          {visible.map((d) => (
-            <li key={d.night} className="flex items-center justify-between gap-2 py-1.5">
-              <span>
-                <span className="block">
-                  {formatWaDate(d.night)}, Shift {d.shift}
-                </span>
-                <span className="block text-sm text-ink-soft">
-                  {d.manual ? 'Dicatat admin' : 'Dari jadwal'}
-                </span>
+          {visible.map(({ key, title, detail, edit }) => (
+            <li key={key} className="flex items-center justify-between gap-2 py-1.5">
+              <span className="min-w-0 wrap-anywhere">
+                <span className="block">{title}</span>
+                <span className="block text-sm text-ink-soft">{detail}</span>
               </span>
               {canEdit &&
-                (d.manual ? (
-                  <button type="button" onClick={() => onEdit(d)} className={action}>
+                (typeof edit === 'function' ? (
+                  <button type="button" onClick={edit} className={action}>
                     <Pencil className="size-4" aria-hidden /> Ubah
-                    <span className="sr-only"> jaga {formatWaDate(d.night)}</span>
+                    <span className="sr-only"> {title}</span>
                   </button>
                 ) : (
-                  <Link to={`/riwayat?malam=${d.night}`} className={action}>
+                  <Link to={edit.href} className={action}>
                     <Pencil className="size-4" aria-hidden /> Koreksi
-                    <span className="sr-only"> jaga {formatWaDate(d.night)}</span>
+                    <span className="sr-only"> {title}</span>
                   </Link>
                 ))}
             </li>
@@ -60,14 +66,14 @@ export function DutySection({
         </ul>
       )}
       <div className="mt-1 -ml-3 flex flex-wrap">
-        {!showAll && duties.length > VISIBLE && (
+        {!showAll && items.length > VISIBLE && (
           <Button variant="quiet" onClick={() => setShowAll(true)}>
-            Lihat semua ({duties.length})
+            Lihat semua ({items.length})
           </Button>
         )}
         {canEdit && (
           <button type="button" onClick={onAdd} className={action}>
-            <Plus className="size-4" aria-hidden /> Catat jaga yang lalu
+            <Plus className="size-4" aria-hidden /> {addLabel}
           </button>
         )}
       </div>

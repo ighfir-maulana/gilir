@@ -1,10 +1,12 @@
+import { createSeededRandom, generateChore } from '@gilir/scheduler';
 import { describe, expect, it } from 'vitest';
-import type { ChoreRound } from '@/services/chores';
+import type { ChoreDuty, ChoreRound } from '@/services/chores';
 import type { Unavailability } from '@/services/api';
 import {
   adminStep,
   busyBetween,
   incidentalTemplate,
+  recordedHistory,
   renderIncidentalText,
   changeWeekly,
   CHORE_TEMPLATE,
@@ -273,9 +275,11 @@ describe('tandon dan rosok', () => {
     const kuras = round(TUESDAY, ['a', 'b']);
     const mingguan: ChoreRound = { ...round(TUESDAY, ['c']), kind: 'weekly' };
     const all = [kuras, mingguan];
-    expect(busyBetween(all, 'tank', '2026-12-24', '2026-12-24')).toEqual(new Set(['a', 'b']));
-    expect(busyBetween(all, 'tank', '2026-12-25', '2026-12-25').size).toBe(0);
-    expect(busyBetween(all, 'bathroom', TUESDAY, TUESDAY).size).toBe(0);
+    expect(busyBetween(all, [], 'tank', '2026-12-24', '2026-12-24')).toEqual(new Set(['a', 'b']));
+    expect(busyBetween(all, [], 'tank', '2026-12-25', '2026-12-25').size).toBe(0);
+    expect(busyBetween(all, [], 'bathroom', TUESDAY, TUESDAY).size).toBe(0);
+    const duty = { kind: 'scrap', student_id: 'd', done_on: TUESDAY } as ChoreDuty;
+    expect(busyBetween([], [duty], 'tank', TUESDAY, TUESDAY)).toEqual(new Set(['d']));
   });
 
   it('tidak mengingatkan untuk membuat jadwal, tetapi tetap meminta pengganti', () => {
@@ -296,5 +300,28 @@ describe('tandon dan rosok', () => {
         areas: [{ name: 'Tandon 1', people: ['Ahmad', 'Budi'] }],
       }),
     ).toContain('*PIKET TANDON*\nSelasa 22 Desember 2026\n\n*Tandon 1:*\nAhmad\nBudi\n');
+  });
+});
+
+describe('catatan per orang', () => {
+  it('ikut dihitung sebagai giliran, walaupun tempatnya tidak diingat', () => {
+    const duty = {
+      kind: 'bathroom',
+      student_id: 'b',
+      done_on: '2026-12-15',
+      place_id: null,
+      is_lead: false,
+    } as ChoreDuty;
+    const history = recordedHistory([duty]);
+    expect(history).toEqual([{ date: '2026-12-15', placeId: '', studentId: 'b', isLead: false }]);
+    const result = generateChore({
+      date: TUESDAY,
+      placeIds: ['p1'],
+      activeStudentIds: ['a', 'b'],
+      unavailableIds: new Set(),
+      history,
+      random: createSeededRandom(1),
+    });
+    expect(result.ok && result.value).toEqual([{ placeId: 'p1', studentId: 'a' }]);
   });
 });

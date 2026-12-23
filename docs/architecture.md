@@ -78,6 +78,10 @@ A weekly area can be marked as scrap duty. It is then filled from the scrap queu
 
 A new place name is registered when the schedule is saved. Rounds use the same draft, publish, and correction steps as the other duties.
 
+## Duties recorded per person
+
+`chore_duties` holds past cleaning duties of one person that are not in any schedule, like `manual_duties` does for night duty. Only cleaning admins write it, through functions that check dates, reasons, and stale screens. A person has either a schedule or a record for a duty on a given date, never both, so no turn counts twice. Records feed every queue described above.
+
 Place names and announcement text are data entered in the app. They are never part of the code.
 
 ## Roles

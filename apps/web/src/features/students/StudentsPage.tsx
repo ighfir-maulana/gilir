@@ -5,11 +5,12 @@ import { useSearchParams } from 'react-router';
 import { choreRecord, SHIFTS } from '@gilir/scheduler';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
-import { toChoreHistory } from '@/lib/chores';
-import { addDays, formatShortDate, todayWib } from '@/lib/dates';
+import { recordedHistory, toChoreHistory } from '@/lib/chores';
+import { addDays, formatShortDate, nowWib, todayWib } from '@/lib/dates';
 import { unavailableOn } from '@/lib/absences';
 import type { Student } from '@/services/api';
 import {
+  useChoreDuties,
   useChorePlaces,
   useChoreRounds,
   useManualDuties,
@@ -21,6 +22,7 @@ import {
 import { HISTORY_DAYS, UPCOMING_DAYS } from '@/features/schedule/useScheduleData';
 import { BulkAddDialog } from './BulkAddDialog';
 import { matchesDuty, NO_FILTER, turnOf, type DutyFilter } from './dutyFilter';
+import { pastChores } from './pastChores';
 import { pastDuties } from './pastDuties';
 import { StudentDialog } from './StudentDialog';
 
@@ -61,10 +63,14 @@ export function StudentsPage() {
   const manual = useManualDuties(isSecurity);
   const places = useChorePlaces(!isSecurity);
   const rounds = useChoreRounds(!isSecurity);
+  const choreDuties = useChoreDuties(!isSecurity);
   const chores = useMemo(() => {
     const placeOf = new Map((places.data ?? []).map((p) => [p.id, p.name]));
     const published = (rounds.data ?? []).filter((r) => r.status === 'published');
-    const historyOf = (kind: ChoreKind) => toChoreHistory(published.filter((x) => x.kind === kind));
+    const historyOf = (kind: ChoreKind) => [
+      ...toChoreHistory(published.filter((x) => x.kind === kind)),
+      ...recordedHistory((choreDuties.data ?? []).filter((x) => x.kind === kind)),
+    ];
     return {
       placeOf,
       published,
@@ -74,12 +80,16 @@ export function StudentsPage() {
       scrap: historyOf('scrap'),
       scrapAreas: new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id)),
     };
-  }, [places.data, rounds.data]);
+  }, [places.data, rounds.data, choreDuties.data]);
   /** Keterangan di bawah nama untuk sie kebersihan. */
   const choreText = (id: string) => {
     const kuras = choreRecord(chores.bathroom, id, '9999-12-31');
-    const when = (record: typeof kuras) =>
-      `${formatShortDate(record.lastDate!)} di ${chores.placeOf.get(record.places[0]!)}`;
+    // Tempat bisa kosong di catatan yang tempatnya tidak diingat.
+    const at = (date: string, placeId: string | undefined) => {
+      const place = chores.placeOf.get(placeId ?? '');
+      return `${formatShortDate(date)}${place ? ` di ${place}` : ''}`;
+    };
+    const when = (record: typeof kuras) => at(record.lastDate!, record.places[0]);
     const parts = [
       !kuras.lastDate
         ? 'Belum pernah menguras.'
@@ -94,7 +104,7 @@ export function StudentsPage() {
     if (next) {
       const led = weekly.filter((h) => h.isLead && h.date < today).length;
       parts.push(
-        `Bersih-bersih ${formatShortDate(next.date)} di ${chores.placeOf.get(next.placeId)}${next.isLead ? ' sebagai PJ' : ''}. ${led > 0 ? `Sudah ${led} kali` : 'Belum pernah'} jadi PJ.`,
+        `Bersih-bersih ${at(next.date, next.placeId)}${next.isLead ? ' sebagai PJ' : ''}. ${led > 0 ? `Sudah ${led} kali` : 'Belum pernah'} jadi PJ.`,
       );
     }
     const tank = choreRecord(chores.tank, id, '9999-12-31').total;
@@ -133,7 +143,7 @@ export function StudentsPage() {
     });
   }, [students.data, stats.data, periods.data, today]);
 
-  const queries = [students, stats, periods, places, rounds];
+  const queries = [students, stats, periods, places, rounds, choreDuties];
   if (queries.some((q) => q.isLoading)) return <Loading />;
   const error = queries.find((q) => q.error)?.error;
   if (error) return <Notice tone="danger">{error.message}</Notice>;
@@ -306,6 +316,8 @@ export function StudentsPage() {
                   )
                   .map((r) => [r.starts_on, r.due_on] as const)
           }
+          chores={pastChores(editing.id, nowWib(), rounds.data ?? [], choreDuties.data ?? [])}
+          places={places.data ?? []}
           duties={pastDuties(editing.id, today, nights.data ?? [], manual.data ?? [])}
           onClose={() => setEditing(null)}
         />

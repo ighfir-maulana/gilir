@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { busyBetween, isOverdue, toChoreHistory } from '@/lib/chores';
+import { busyBetween, isOverdue, recordedHistory, toChoreHistory } from '@/lib/chores';
 import { nowWib, todayWib } from '@/lib/dates';
 import type { ChoreKind } from '@/services/chores';
 import {
+  useChoreDuties,
   useChorePlaces,
   useChoreRounds,
   useChoreSettings,
@@ -17,7 +18,8 @@ export function useChoreData(kind: ChoreKind) {
   const settings = useChoreSettings();
   const places = useChorePlaces();
   const rounds = useChoreRounds();
-  const queries = [students, periods, settings, places, rounds];
+  const duties = useChoreDuties();
+  const queries = [students, periods, settings, places, rounds, duties];
 
   const now = nowWib();
 
@@ -39,6 +41,8 @@ export function useChoreData(kind: ChoreKind) {
             (names.get(a.studentId) ?? '').localeCompare(names.get(b.studentId) ?? '', 'id'),
         ),
       }));
+    const recorded = (k: ChoreKind) =>
+      recordedHistory((duties.data ?? []).filter((d) => d.kind === k));
     const scrapAreaIds = new Set((places.data ?? []).filter((p) => p.is_scrap).map((p) => p.id));
     return {
       activeIds: (students.data ?? []).filter((s) => s.status === 'active').map((s) => s.id),
@@ -48,17 +52,27 @@ export function useChoreData(kind: ChoreKind) {
       places: ownPlaces,
       rounds: allRounds.filter((r) => r.kind === kind),
       scrapAreaIds,
-      /** CR-12: rosok sebagai area mingguan mengisi antrean rosok yang sama. */
-      extraHistory:
-        kind === 'scrap'
-          ? toChoreHistory(allRounds.filter((r) => r.kind === 'weekly')).filter((h) =>
-              scrapAreaIds.has(h.placeId),
-            )
-          : [],
-      scrapHistory: toChoreHistory(allRounds.filter((r) => r.kind === 'scrap')),
-      busyBetween: (from: string, to: string) => busyBetween(allRounds, kind, from, to),
+      /**
+       * Giliran di luar jadwal jenis ini: catatan per orang, dan rosok sebagai area mingguan yang
+       * mengisi antrean rosok yang sama (CR-12).
+       */
+      extraHistory: [
+        ...recorded(kind),
+        ...(kind === 'scrap'
+          ? [
+              ...toChoreHistory(allRounds.filter((r) => r.kind === 'weekly')),
+              ...recorded('weekly'),
+            ].filter((h) => scrapAreaIds.has(h.placeId))
+          : []),
+      ],
+      scrapHistory: [
+        ...toChoreHistory(allRounds.filter((r) => r.kind === 'scrap')),
+        ...recorded('scrap'),
+      ],
+      busyBetween: (from: string, to: string) =>
+        busyBetween(allRounds, duties.data ?? [], kind, from, to),
     };
-  }, [students.data, places.data, rounds.data, now, kind]);
+  }, [students.data, places.data, rounds.data, duties.data, now, kind]);
 
   return {
     kind,

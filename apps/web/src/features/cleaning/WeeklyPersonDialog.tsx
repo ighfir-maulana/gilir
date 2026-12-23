@@ -48,7 +48,10 @@ export function WeeklyPersonDialog({
     );
   }
 
-  const history = toChoreHistory(data.rounds.filter((r) => r.id !== round.id));
+  const history = [
+    ...toChoreHistory(data.rounds.filter((r) => r.id !== round.id)),
+    ...data.extraHistory,
+  ];
   const recent = (id: string, placeId: string) =>
     isRecentPlace(history, id, placeId, round.starts_on);
   const alone = round.slots.filter((s) => s.placeId === own.placeId).length === 1;

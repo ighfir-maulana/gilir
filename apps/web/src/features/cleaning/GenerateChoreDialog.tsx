@@ -57,7 +57,7 @@ export function GenerateChoreDialog({
       activeStudentIds: data.activeIds,
       unavailableOn: (date: string) =>
         unavailableBetween(data.periods, date, addDays(date, settings.due_days)),
-      history: toChoreHistory(data.rounds),
+      history: [...toChoreHistory(data.rounds), ...data.extraHistory],
       random: createSeededRandom(seed),
     };
     const result = weekly

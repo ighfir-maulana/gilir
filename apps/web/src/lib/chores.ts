@@ -8,7 +8,8 @@ import {
   type WeeklyPlace,
   type WeeklySlot,
 } from '@gilir/scheduler';
-import { unavailableBetween, type Unavailability } from '@/services/api';
+import { unavailableBetween } from '@/lib/absences';
+import type { Unavailability } from '@/services/api';
 import type { ChoreKind, ChoreRound } from '@/services/chores';
 import { addDays, formatShortDate, formatTime, formatWaDate, weekdayOf, WEEKDAYS } from './dates';
 import { fillPlaceholders, type TemplateSpec } from './waTemplate';

@@ -2,12 +2,8 @@ import { type Assignment, createSeededRandom, generateRange, newSeed } from '@gi
 import { useState, type FormEvent } from 'react';
 import { Button, Notice } from '@/components/ui';
 import { addDays, formatShortDate, formatWaDate } from '@/lib/dates';
-import {
-  saveDrafts,
-  unavailableOn,
-  type NightWithSlots,
-  type Unavailability,
-} from '@/services/api';
+import { unavailableOn } from '@/lib/absences';
+import { saveDrafts, type NightWithSlots, type Unavailability } from '@/services/api';
 import { useInvalidatingMutation } from '@/services/queries';
 import { toAssignments } from './useScheduleData';
 

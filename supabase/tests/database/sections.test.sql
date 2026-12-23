@@ -100,8 +100,9 @@ select lives_ok($$update public.staff set is_active = false where user_id = '555
 
 -- --------------------------------------------------------------------------- catatan perubahan
 select pg_temp.cleaning();
-select set_eq('select distinct table_name from public.audit_log', array['unavailabilities', 'staff'],
-  'kebersihan hanya melihat perubahan izin dan pengurusnya');
+-- Perubahan data santri milik bersama; ada tidaknya bergantung pada data contoh.
+select set_eq($$select distinct table_name from public.audit_log where table_name <> 'students'$$,
+  array['unavailabilities', 'staff'], 'kebersihan hanya melihat perubahan izin dan pengurusnya');
 reset role;
 select throws_like($$insert into public.audit_log (action, table_name) values ('INSERT', 'tabel_baru')$$,
   '%belum ditentukan%', 'tabel tanpa pemilik ditolak');

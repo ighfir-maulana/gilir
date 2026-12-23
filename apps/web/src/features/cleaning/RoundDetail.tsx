@@ -4,7 +4,7 @@ import { useToast } from '@/components/Toast';
 import { Button, Dialog, Notice, SelectField } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { formatWaDate } from '@/lib/dates';
-import { unavailableBetween } from '@/services/api';
+import { unavailableBetween } from '@/lib/absences';
 import { deleteChoreRounds, type ChoreRound } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import { ReplaceChoreDialog } from './ReplaceChoreDialog';

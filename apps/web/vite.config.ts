@@ -9,5 +9,6 @@ export default defineConfig({
   server: { port: 5173, strictPort: true },
   // assetsInlineLimit 0: font tidak disisipkan sebagai data:, karena CSP hanya mengizinkan font-src 'self'.
   build: { sourcemap: false, target: 'es2022', assetsInlineLimit: 0 },
-  test: { environment: 'node' },
+  // Tanpa setelan Supabase, seperti di CI: yang dites tidak boleh bergantung pada koneksi.
+  test: { environment: 'node', env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' } },
 });

@@ -4,9 +4,8 @@ import type { ChoreDuty, ChoreKind, ChoreRound } from '@/services/chores';
 export interface PastChore {
   readonly kind: ChoreKind;
   readonly date: string;
-  /** Null = tempatnya tidak diingat. */
+  /** Null = tidak diingat, atau rosok yang tidak memakai tempat. */
   readonly placeId: string | null;
-  readonly isLead: boolean;
   /** Dari mana giliran ini: catatan yang bisa diubah, atau jadwal yang sudah lewat. */
   readonly source: { readonly duty: ChoreDuty } | { readonly roundId: string };
 }
@@ -26,8 +25,7 @@ export function pastChores(
         .map((s) => ({
           kind: r.kind,
           date: r.starts_on,
-          placeId: s.placeId,
-          isLead: r.kind === 'weekly' && s.isLead,
+          placeId: s.placeId || null,
           source: { roundId: r.id },
         })),
     );
@@ -37,7 +35,6 @@ export function pastChores(
       kind: d.kind,
       date: d.done_on,
       placeId: d.place_id,
-      isLead: d.is_lead,
       source: { duty: d },
     }));
   return [...scheduled, ...recorded].sort((a, b) => b.date.localeCompare(a.date));

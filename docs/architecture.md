@@ -59,16 +59,18 @@ When someone cannot make it, the app first offers a swap with a person from the 
 
 ## How weekly all-hands cleaning is scheduled
 
-1. Everyone available takes part. Area sizes start from the usual number and scale with attendance.
-2. Leaders are the people who have waited longest since last leading.
-3. Everyone is matched to areas, avoiding their last two areas. Swaps then separate people who shared a group in the last two weeks.
-4. When absences or the student list change, the app proposes the smallest adjustment. Staff review it before saving.
+1. Everyone available takes part, except people who are set to skip it. Area sizes start from the usual number and scale with attendance.
+2. Everyone is matched to areas with a minimum-cost matching that avoids their last eight areas. If a repeat is unavoidable, the oldest one is cheapest.
+3. An area a person must not work in is never assigned. If too many people are excluded from an area, its seats move to other areas.
+4. When absences, limits, or the student list change, the app proposes the smallest adjustment. Staff review it before saving.
 
-The database requires exactly one leader per area and one area per person, and rejects adding someone who is absent.
+The database requires one area per person and rejects adding someone who is absent, skips this duty, or must not work in that area.
+
+`chore_limits` holds the duties a person skips and the areas they must not work in. Only cleaning admins write it. It never stores a reason, because the reason may be health data.
 
 ## How on-demand duties are scheduled
 
-Water tank (`tank`) and scrap (`scrap`) duties have no fixed rhythm. Staff enter a date, places, and the number of people for each place.
+Water tank (`tank`) and scrap (`scrap`) duties have no fixed rhythm. Staff enter a date and the number of people, plus the places for water tank duty. Scrap duty has no places.
 
 1. Take the people at the front of that duty's own queue, skipping anyone absent.
 2. Skip anyone with bathroom, tank, or scrap duty on the same day. The database enforces this too. Weekly cleaning does not count, because everyone joins it.
@@ -76,7 +78,7 @@ Water tank (`tank`) and scrap (`scrap`) duties have no fixed rhythm. Staff enter
 
 A weekly area can be marked as scrap duty. It is then filled from the scrap queue, and those turns count there.
 
-A new place name is registered when the schedule is saved. Rounds use the same draft, publish, and correction steps as the other duties.
+A new water tank place is registered when the schedule is saved. Rounds use the same draft, publish, and correction steps as the other duties.
 
 ## Duties recorded per person
 

@@ -7,7 +7,7 @@ import { reviseChoreRound } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';
 
-/** Memperlihatkan akibat izin dan santri baru, lalu menyimpannya dengan satu ketukan. */
+/** Memperlihatkan akibat izin, batasan, dan santri baru, lalu menyimpannya dengan satu ketukan. */
 export function AdjustWeeklyDialog({
   items,
   data,
@@ -24,7 +24,7 @@ export function AdjustWeeklyDialog({
       await reviseChoreRound({
         round,
         slots: adjustment.slots,
-        reason: 'Penyesuaian izin dan daftar santri',
+        reason: 'Penyesuaian izin, batasan, dan daftar santri',
       });
     }
   });
@@ -66,12 +66,10 @@ export function AdjustWeeklyDialog({
                   const old = before.get(s.studentId);
                   const place = data.placeOf(s.placeId);
                   const name = data.nameOf(s.studentId);
-                  const lead = s.isLead ? ' sebagai PJ' : '';
                   if (!old) {
                     return (
                       <li key={s.studentId}>
                         {name} masuk {place}
-                        {lead}
                       </li>
                     );
                   }
@@ -79,15 +77,10 @@ export function AdjustWeeklyDialog({
                     return (
                       <li key={s.studentId}>
                         {name} pindah ke {place}
-                        {lead}
                       </li>
                     );
                   }
-                  return s.isLead && !old.isLead ? (
-                    <li key={s.studentId}>
-                      {name} menjadi PJ {place}
-                    </li>
-                  ) : null;
+                  return null;
                 })}
               </ul>
             </section>

@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Loading, Notice, PageTitle, SelectField } from '
 import {
   CHORE_TEMPLATE,
   formatDeadline,
+  hasPlaces,
   incidentalTemplate,
   isIncidental,
   renderIncidentalText,
@@ -52,9 +53,9 @@ export function ChoreSettingsPage() {
       <ChoreTabs kind={kind} onChange={setKind} />
       <div className="space-y-10">
         {kind === 'weekly' ? (
-          <AreaSection areas={data.activePlaces} studentCount={data.activeIds.length} />
+          <AreaSection places={data.places} studentCount={data.joiningIds.length} />
         ) : (
-          <PlaceSection kind={kind} places={data.activePlaces} />
+          hasPlaces(kind) && <PlaceSection kind={kind} places={data.activePlaces} />
         )}
         {!isIncidental(kind) && (
           <TimeSection key={settings.updated_at} settings={settings} today={data.today} />
@@ -119,7 +120,10 @@ function sampleText(
     return renderIncidentalText(body, {
       starts_on: today,
       areas: [
-        { name: places[0]?.name ?? 'Nama tempat', people: [person(0), person(1), person(2)] },
+        {
+          name: hasPlaces(settings.kind) ? (places[0]?.name ?? 'Nama tempat') : '',
+          people: [person(0), person(1), person(2)],
+        },
       ],
     });
   }

@@ -6,24 +6,32 @@ import {
   createSeededRandom,
   generateWeekly,
   generateWeeklyRange,
-  isRecentPlace,
-  recentMates,
+  isRecentArea,
   weeklySizes,
-  type WeeklyAssignment,
+  type ChoreAssignment,
+  type ChoreSlot,
   type WeeklyPlace,
-  type WeeklySlot,
 } from '../src';
 import { ids } from './helpers';
 
 const START = '2027-01-01';
-const PLACES: WeeklyPlace[] = [4, 2, 3, 1, 4, 3, 3, 3, 3, 3, 7].map((people, i) => ({
+const WEEKS = 26;
+/** Empat belas area seperti pemakaian sebenarnya; yang terakhir area rosok. */
+const PLACES: WeeklyPlace[] = [4, 2, 3, 3, 1, 4, 3, 3, 3, 3, 4, 2, 2, 7].map((people, i) => ({
   placeId: `p${i}`,
   people,
 }));
+const SCRAP = 'p13';
 
-function run(options: { weeks: number; absent: number; seed: number }) {
+function run(options: {
+  weeks: number;
+  absent: number;
+  seed: number;
+  scrap?: boolean;
+  forbidden?: ReadonlyMap<string, ReadonlySet<string>>;
+}) {
   const absence = createSeededRandom(options.seed ^ 0x5bd1e995);
-  const roster = ids(38);
+  const roster = ids(36);
   const dates = Array.from({ length: options.weeks }, (_, i) => addDays(START, i * 7));
   const away = new Map(
     dates.map((d) => [d, new Set(roster.filter(() => absence() < options.absent))]),
@@ -34,19 +42,19 @@ function run(options: { weeks: number; absent: number; seed: number }) {
     activeStudentIds: roster,
     unavailableOn: (d) => away.get(d)!,
     history: [],
+    ...(options.forbidden && { forbidden: options.forbidden }),
+    ...(options.scrap && { scrap: { placeIds: new Set([SCRAP]), history: [] } }),
     random: createSeededRandom(options.seed),
   });
   if (!result.ok) throw new Error('kurang orang');
-  const history: WeeklyAssignment[] = result.value.flatMap((r) =>
+  const history: ChoreAssignment[] = result.value.flatMap((r) =>
     r.slots.map((s) => ({ ...s, date: r.date })),
   );
   return { rounds: result.value, history, roster, away };
 }
 
-function expectOneLeadEach(slots: readonly WeeklySlot[], placeCount: number) {
-  const leads = slots.filter((s) => s.isLead).map((s) => s.placeId);
-  expect(new Set(leads).size).toBe(placeCount);
-  expect(leads).toHaveLength(placeCount);
+function expectValid(slots: readonly ChoreSlot[], placeCount: number) {
+  expect(new Set(slots.map((s) => s.placeId)).size).toBe(placeCount);
   expect(new Set(slots.map((s) => s.studentId)).size).toBe(slots.length);
 }
 
@@ -58,12 +66,12 @@ describe('weeklySizes', () => {
     const fewer = weeklySizes(PLACES, 25);
     expect(fewer.reduce((a, b) => a + b, 0)).toBe(25);
     expect(fewer.every((n, i) => n >= 1 && n <= usual[i]!)).toBe(true);
-    expect(weeklySizes(PLACES, 45).every((n, i) => n >= usual[i]!)).toBe(true);
+    expect(weeklySizes(PLACES, 48).every((n, i) => n >= usual[i]!)).toBe(true);
   });
 });
 
 describe('generateWeekly', () => {
-  it('CR-02, CR-07, CR-08: semua yang hadir ikut sekali dan tiap area punya satu PJ', () => {
+  it('CR-02, CR-08: semua yang hadir ikut sekali dan tidak ada area kosong', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 12, max: 45 }),
@@ -85,7 +93,7 @@ describe('generateWeekly', () => {
             random: createSeededRandom(seed),
           });
           if (!result.ok) throw new Error('seharusnya cukup');
-          expectOneLeadEach(result.value, placeCount);
+          expectValid(result.value, placeCount);
           expect(result.value.map((s) => s.studentId).sort()).toEqual(
             roster.filter((id) => !away.has(id)).sort(),
           );
@@ -104,41 +112,62 @@ describe('generateWeekly', () => {
       history: [],
       random: createSeededRandom(1),
     });
-    expect(result).toEqual({ ok: false, error: { date: START, needed: 11, available: 10 } });
+    expect(result).toEqual({ ok: false, error: { date: START, needed: 14, available: 10 } });
   });
 
-  it.each([0, 0.05, 0.1])('target keadilan setengah tahun, %f berhalangan', (absent) => {
-    let pairs = 0;
-    let repeatedPairs = 0;
+  it.each([0, 0.05, 0.1])('CR-05: target setengah tahun, %f berhalangan', (absent) => {
+    let turns = 0;
+    let repeats = 0;
     for (let seed = 1; seed <= 4; seed++) {
-      const { rounds, history, roster } = run({ weeks: 26, absent, seed });
-      const leads = roster.map(
-        (id) => history.filter((h) => h.studentId === id && h.isLead).length,
-      );
-      expect(Math.max(...leads) - Math.min(...leads)).toBeLessThanOrEqual(3);
+      const { rounds, history } = run({ weeks: WEEKS, absent, seed, scrap: true });
       for (const { date, slots } of rounds) {
-        for (const s of slots) {
-          expect(isRecentPlace(history, s.studentId, s.placeId, date)).toBe(false);
+        for (const s of slots.filter((x) => x.placeId !== SCRAP)) {
+          turns += 1;
+          if (isRecentArea(history, s.studentId, s.placeId, date)) repeats += 1;
         }
-        const mates = recentMates(history, date);
-        slots.forEach((a, i) =>
-          slots.slice(i + 1).forEach((b) => {
-            if (a.placeId !== b.placeId) return;
-            pairs += 1;
-            const key = [a.studentId, b.studentId].sort().join('|');
-            if (mates.has(key)) repeatedPairs += 1;
-          }),
-        );
       }
     }
-    // CR-06 lunak: paling banyak 1% pasangan bertemu lagi dalam dua minggu.
-    expect(repeatedPairs / pairs).toBeLessThanOrEqual(0.01);
+    expect(repeats / turns).toBeLessThanOrEqual(0.01);
+  });
+
+  it('CR-13: area terlarang tidak pernah diberikan', () => {
+    const [first, second] = ids(36);
+    const wet = new Set(['p6', 'p8', 'p9', 'p10']);
+    const forbidden = new Map([
+      [first!, wet],
+      [second!, new Set(PLACES.slice(1).map((p) => p.placeId))],
+    ]);
+    const { history } = run({ weeks: WEEKS, absent: 0.05, seed: 3, scrap: true, forbidden });
+    expect(history.some((h) => forbidden.get(h.studentId)?.has(h.placeId))).toBe(false);
+  });
+
+  it('CR-13: memindahkan tempat bila terlalu banyak yang tidak boleh, dan jujur bila mustahil', () => {
+    const roster = ids(6);
+    const attempt = (blocked: number) =>
+      generateWeekly({
+        date: START,
+        places: [
+          { placeId: 'x', people: 4 },
+          { placeId: 'y', people: 2 },
+        ],
+        activeStudentIds: roster,
+        unavailableIds: new Set(),
+        forbidden: new Map(roster.slice(0, blocked).map((id) => [id, new Set(['x'])])),
+        history: [],
+        random: createSeededRandom(5),
+      });
+    const result = attempt(5);
+    if (!result.ok) throw new Error('seharusnya cukup');
+    expect(result.value.filter((s) => s.placeId === 'x').map((s) => s.studentId)).toEqual([
+      roster[5],
+    ]);
+    expect(attempt(6)).toMatchObject({ ok: false, error: { placeId: 'x' } });
   });
 });
 
 describe('area rosok', () => {
   it('CR-12: diisi dari antrean rosok, termasuk rosok di luar jadwal mingguan', () => {
-    const roster = ids(38);
+    const roster = ids(36);
     for (let seed = 1; seed <= 3; seed++) {
       const result = generateWeeklyRange({
         dates: Array.from({ length: 15 }, (_, i) => addDays(START, i * 7)),
@@ -147,7 +176,7 @@ describe('area rosok', () => {
         unavailableOn: () => new Set(),
         history: [],
         scrap: {
-          placeIds: new Set(['p10']),
+          placeIds: new Set([SCRAP]),
           history: roster
             .slice(0, 6)
             .map((studentId) => ({ date: addDays(START, -3), placeId: 'gudang', studentId })),
@@ -155,13 +184,13 @@ describe('area rosok', () => {
         random: createSeededRandom(seed),
       });
       if (!result.ok) throw new Error('kurang orang');
-      const scrap = result.value.map((r) => r.slots.filter((s) => s.placeId === 'p10'));
+      const scrap = result.value.map((r) => r.slots.filter((s) => s.placeId === SCRAP));
       expect(scrap[0]!.some((s) => roster.slice(0, 6).includes(s.studentId))).toBe(false);
       const totals = roster.map(
         (id, i) => (i < 6 ? 1 : 0) + scrap.flat().filter((s) => s.studentId === id).length,
       );
       expect(Math.max(...totals) - Math.min(...totals)).toBeLessThanOrEqual(2);
-      for (const { slots } of result.value) expectOneLeadEach(slots, PLACES.length);
+      for (const { slots } of result.value) expectValid(slots, PLACES.length);
     }
   });
 });
@@ -171,19 +200,21 @@ describe('adjustWeekly', () => {
     { placeId: 'x', people: 2 },
     { placeId: 'y', people: 2 },
   ];
-  const slot = (placeId: string, studentId: string, isLead = false) => ({
-    placeId,
-    studentId,
-    isLead,
-  });
-  const slots = [slot('x', 'a', true), slot('x', 'b'), slot('y', 'c', true), slot('y', 'd')];
-  const adjust = (active: string[], away: string[] = [], history: WeeklyAssignment[] = []) =>
+  const slot = (placeId: string, studentId: string) => ({ placeId, studentId });
+  const slots = [slot('x', 'a'), slot('x', 'b'), slot('y', 'c'), slot('y', 'd')];
+  const adjust = (
+    active: string[],
+    away: string[] = [],
+    history: ChoreAssignment[] = [],
+    forbidden = new Map<string, Set<string>>(),
+  ) =>
     adjustWeekly({
       date: START,
       slots,
       places,
       activeStudentIds: active,
       unavailableIds: new Set(away),
+      forbidden,
       history,
     });
 
@@ -191,13 +222,24 @@ describe('adjustWeekly', () => {
     expect(adjust(['a', 'b', 'c', 'd'])).toEqual(slots);
   });
 
-  it('mengganti PJ yang berhalangan dari area yang sama', () => {
-    expect(adjust(['a', 'b', 'c', 'd'], ['a'])).toEqual([slot('x', 'b', true), ...slots.slice(2)]);
+  it('mengeluarkan yang berhalangan tanpa mengubah yang lain', () => {
+    expect(adjust(['a', 'b', 'c', 'd'], ['a'])).toEqual(slots.slice(1));
+  });
+
+  it('CR-13: memindahkan yang areanya kini terlarang', () => {
+    const forbidden = new Map([['a', new Set(['x'])]]);
+    expect(adjust(['a', 'b', 'c', 'd'], [], [], forbidden)).toEqual([
+      ...slots.slice(1),
+      slot('y', 'a'),
+    ]);
+    expect(
+      adjust(['a', 'c', 'd'], [], [], forbidden).filter((s) => s.placeId === 'x'),
+    ).toHaveLength(1);
   });
 
   it('memasukkan yang belum tercantum ke area yang paling kurang orang', () => {
     expect(adjust(['a', 'b', 'c', 'd', 'e'], ['b'])).toEqual([
-      slot('x', 'a', true),
+      slot('x', 'a'),
       slot('x', 'e'),
       ...slots.slice(2),
     ]);
@@ -211,13 +253,13 @@ describe('adjustWeekly', () => {
 
   it('mengisi area yang kosong dari area lain', () => {
     const result = adjust(['a', 'b', 'c', 'd'], ['a', 'b']);
-    expectOneLeadEach(result, 2);
+    expectValid(result, 2);
     expect(result).toHaveLength(2);
   });
 
   it('tetap benar untuk susunan acak', () => {
     fc.assert(
-      fc.property(fc.integer(), fc.subarray(ids(38), { minLength: 11 }), (seed, joining) => {
+      fc.property(fc.integer(), fc.subarray(ids(36), { minLength: 14 }), (seed, joining) => {
         const { rounds } = run({ weeks: 1, absent: 0.2, seed });
         const result = adjustWeekly({
           date: START,
@@ -227,7 +269,7 @@ describe('adjustWeekly', () => {
           unavailableIds: new Set(),
           history: [],
         });
-        expectOneLeadEach(result, PLACES.length);
+        expectValid(result, PLACES.length);
         expect(result.map((s) => s.studentId).sort()).toEqual([...joining].sort());
       }),
       { numRuns: 40 },

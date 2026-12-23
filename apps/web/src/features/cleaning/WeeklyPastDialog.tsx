@@ -8,7 +8,7 @@ import { recordPastChore } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';
 
-/** Nama tiap area ditempel dari pengumuman lama; baris pertama adalah PJ. */
+/** Nama tiap area ditempel dari pengumuman lama. */
 export function WeeklyPastDialog({ data, onClose }: { data: ChoreData; onClose: () => void }) {
   const toast = useToast();
   const [date, setDate] = useState(() => lastFreeDate(data));
@@ -22,7 +22,7 @@ export function WeeklyPastDialog({ data, onClose }: { data: ChoreData; onClose: 
     ...matchNames(texts[place.id] ?? '', people),
   }));
   const slots = areas.flatMap(({ place, ids }) =>
-    ids.map((studentId, i) => ({ placeId: place.id, studentId, isLead: i === 0 })),
+    ids.map((studentId) => ({ placeId: place.id, studentId })),
   );
   const all = slots.map((s) => s.studentId);
   const twice = [...new Set(all.filter((id, i) => all.indexOf(id) !== i))];
@@ -44,8 +44,8 @@ export function WeeklyPastDialog({ data, onClose }: { data: ChoreData; onClose: 
     <Dialog open onClose={onClose} title="Catat bersih-bersih yang lalu">
       <form onSubmit={onSubmit} className="space-y-4">
         <p className="text-ink-soft">
-          Salin nama dari pengumuman lama, satu nama per baris. Nama pertama dianggap PJ. Cukup dua
-          minggu terakhir; area yang tidak dipakai dikosongkan.
+          Salin nama dari pengumuman lama, satu nama per baris. Area yang tidak dipakai dikosongkan.
+          Makin banyak yang dicatat, sampai 8 kali terakhir, makin jarang areanya berulang.
         </p>
         <Field
           label="Tanggal"

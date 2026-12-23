@@ -1,4 +1,4 @@
-import { isRecentPlace } from '@gilir/scheduler';
+import { isRecentArea } from '@gilir/scheduler';
 import { useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Notice, SelectField } from '@/components/ui';
@@ -13,7 +13,7 @@ const PAST_REASONS = ['Yang bertugas ternyata berbeda', 'Salah catat'] as const;
 
 type Mode = 'swap' | 'move';
 
-/** Mengubah tempat atau peran satu orang di susunan mingguan. */
+/** Mengubah area satu orang di susunan mingguan. */
 export function WeeklyPersonDialog({
   round,
   studentId,
@@ -53,17 +53,24 @@ export function WeeklyPersonDialog({
     ...data.extraHistory,
   ];
   const recent = (id: string, placeId: string) =>
-    isRecentPlace(history, id, placeId, round.starts_on);
+    isRecentArea(history, id, placeId, round.starts_on);
+  /** CR-13; koreksi yang sudah lewat mencatat kenyataan, jadi tidak dibatasi. */
+  const allowed = (id: string, placeId: string) => isPast || !data.forbidden.get(id)?.has(placeId);
   const alone = round.slots.filter((s) => s.placeId === own.placeId).length === 1;
   const q = query.trim().toLowerCase();
   const options =
     mode === 'swap'
       ? round.slots
-          .filter((s) => s.placeId !== own.placeId)
+          .filter(
+            (s) =>
+              s.placeId !== own.placeId &&
+              allowed(s.studentId, own.placeId) &&
+              allowed(studentId, s.placeId),
+          )
           .map((s) => ({
             id: s.studentId,
             label: data.nameOf(s.studentId),
-            detail: `${data.placeOf(s.placeId)}${s.isLead ? ', PJ' : ''}`,
+            detail: data.placeOf(s.placeId),
             repeats: recent(s.studentId, own.placeId) || recent(studentId, s.placeId),
           }))
           .filter((o) => o.label.toLowerCase().includes(q))
@@ -71,7 +78,7 @@ export function WeeklyPersonDialog({
             (a, b) => Number(a.repeats) - Number(b.repeats) || a.label.localeCompare(b.label, 'id'),
           )
       : groupByArea(round.slots)
-          .filter((g) => g.placeId !== own.placeId)
+          .filter((g) => g.placeId !== own.placeId && allowed(studentId, g.placeId))
           .map((g) => ({
             id: g.placeId,
             label: data.placeOf(g.placeId),
@@ -85,7 +92,7 @@ export function WeeklyPersonDialog({
     try {
       await save.mutateAsync({
         round,
-        slots: changeWeekly({ slots: round.slots, date: round.starts_on, history, change }),
+        slots: changeWeekly(round.slots, change),
         reason,
       });
       toast(done);
@@ -104,33 +111,20 @@ export function WeeklyPersonDialog({
   return (
     <Dialog open onClose={onClose} title={name}>
       <p className="-mt-3 text-ink-soft">
-        {data.placeOf(own.placeId)}
-        {own.isLead && ', PJ'}, {formatWaDate(round.starts_on)}
+        {data.placeOf(own.placeId)}, {formatWaDate(round.starts_on)}
       </p>
 
-      {(!own.isLead || (isPast && !alone)) && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {!own.isLead && (
-            <Button
-              variant="secondary"
-              disabled={save.isPending}
-              onClick={() => void apply({ type: 'lead', studentId }, `${name} menjadi PJ.`)}
-            >
-              Jadikan PJ
-            </Button>
-          )}
-          {isPast && !alone && (
-            <Button
-              variant="secondary"
-              disabled={save.isPending}
-              onClick={() =>
-                void apply({ type: 'remove', studentId }, `${name} dikeluarkan dari catatan.`)
-              }
-            >
-              Ternyata tidak ikut
-            </Button>
-          )}
-        </div>
+      {isPast && !alone && (
+        <Button
+          variant="secondary"
+          className="mt-4"
+          disabled={save.isPending}
+          onClick={() =>
+            void apply({ type: 'remove', studentId }, `${name} dikeluarkan dari catatan.`)
+          }
+        >
+          Ternyata tidak ikut
+        </Button>
       )}
 
       <div role="group" aria-label="Cara mengubah" className="mt-4 grid grid-cols-2 gap-2">
@@ -173,7 +167,7 @@ export function WeeklyPersonDialog({
           )}
           <fieldset className="mt-4">
             <legend className="font-bold">
-              {mode === 'swap' ? 'Bertukar tempat dan peran dengan siapa?' : 'Pindah ke mana?'}
+              {mode === 'swap' ? 'Bertukar area dengan siapa?' : 'Pindah ke mana?'}
             </legend>
             <div className="mt-2 max-h-[32dvh] overflow-y-auto">
               {options.map((o) => (
@@ -192,7 +186,7 @@ export function WeeklyPersonDialog({
                     <span className="block font-bold">{o.label}</span>
                     <span className="block text-sm text-ink-soft">
                       {o.detail}
-                      {o.repeats && '. Ada yang mengulang area yang baru saja dikerjakan'}
+                      {o.repeats && '. Ada yang mengulang area dari 8 kali terakhir'}
                     </span>
                   </span>
                 </label>

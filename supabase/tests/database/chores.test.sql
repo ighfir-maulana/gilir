@@ -57,7 +57,7 @@ select lives_ok($$select public.save_chore_drafts('bathroom', pg_temp.draft(3, p
 select is((select due_on - starts_on || ' ' || due_time from public.chore_rounds), '2 03:00:00', 'batas waktu mengikuti pengaturan');
 select throws_ok($$select public.save_chore_drafts('bathroom', pg_temp.draft(3, pg_temp.slots(4)))$$, 'PT409', null, 'rancangan tidak tertimpa tanpa sengaja');
 select throws_like($$select public.save_chore_drafts('bathroom', pg_temp.draft(-1, pg_temp.slots(4)))$$, '%sudah lewat%', 'tanggal lampau ditolak');
-select throws_like($$select public.save_chore_drafts('bathroom', pg_temp.draft(10, '[]'))$$, '%Belum ada tempat%', 'jadwal kosong ditolak');
+select throws_like($$select public.save_chore_drafts('bathroom', pg_temp.draft(10, '[]'))$$, '%Belum ada yang dibagi%', 'jadwal kosong ditolak');
 select throws_like($$select public.save_chore_drafts('bathroom', pg_temp.draft(10, pg_temp.slots(4) || jsonb_build_array(jsonb_build_object('place_id', pg_temp.pid('Tempat 1'), 'student_id', pg_temp.sid(9)))))$$,
   '%satu tempat%', 'tempat ganda ditolak');
 select throws_like($$select public.save_chore_drafts('bathroom', pg_temp.draft(10, jsonb_build_array(jsonb_build_object('place_id', gen_random_uuid(), 'student_id', pg_temp.sid(9)))))$$,

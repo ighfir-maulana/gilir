@@ -61,6 +61,8 @@ export function describeAudit(
       const day = get('done_on');
       return `Catatan ${CHORE_WORDS[(get('kind') ?? 'bathroom') as ChoreKind].title.toLowerCase()} ${nameOf(get('student_id') ?? '')}${day ? ` pada ${formatWaDate(day)}` : ''} ${verb}`;
     }
+    case 'chore_limits':
+      return `Piket yang diikuti ${nameOf(get('student_id') ?? '')} ${entry.action === 'DELETE' ? 'dikembalikan seperti semula' : 'diubah'}`;
     case 'staff': {
       const name = get('full_name') ?? '';
       if (entry.action === 'ACCESS_LINK') return `Tautan masuk untuk ${name} dibuat`;

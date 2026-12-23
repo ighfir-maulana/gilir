@@ -32,19 +32,18 @@ export function ChoreHistoryPage() {
       document.getElementById(`jadwal-${requested}`)?.scrollIntoView();
   }, [requested, data.isLoading]);
 
-  /** Jumlah giliran (mingguan: giliran PJ) tiap santri aktif dari jadwal sah yang sudah mulai. */
+  /** Jumlah giliran tiap orang yang ikut, dari jadwal sah yang sudah mulai. Mingguan diikuti semua. */
   const range = useMemo(() => {
+    if (data.kind === 'weekly') return null;
     const history = [
-      ...toChoreHistory(data.rounds.filter((r) => r.status === 'published')).filter(
-        (h) => data.kind !== 'weekly' || h.isLead,
-      ),
-      ...data.extraHistory.filter((h) => data.kind !== 'weekly' || h.isLead),
+      ...toChoreHistory(data.rounds.filter((r) => r.status === 'published')),
+      ...data.extraHistory,
     ];
     const tomorrow = addDays(data.today, 1);
-    const totals = data.activeIds.map((id) => choreRecord(history, id, tomorrow).total);
+    const totals = data.joiningIds.map((id) => choreRecord(history, id, tomorrow).total);
     const max = Math.max(0, ...totals);
     return max === 0 ? null : { min: Math.min(...totals), max };
-  }, [data.rounds, data.extraHistory, data.activeIds, data.today, data.kind]);
+  }, [data.rounds, data.extraHistory, data.joiningIds, data.today, data.kind]);
 
   if (data.isLoading) return <Loading />;
   if (data.error) return <Notice tone="danger">{data.error.message}</Notice>;

@@ -6,7 +6,6 @@ import {
   CHORE_ALGORITHM_VERSION,
   WEEKLY_ALGORITHM_VERSION,
   type ChoreSlot,
-  type WeeklySlot,
 } from '@gilir/scheduler';
 import type { Database } from '@/lib/database.types';
 import { supabase, unwrap } from '@/lib/supabase';
@@ -17,7 +16,10 @@ export type ChoreSettings = Tables['chore_settings']['Row'];
 export type ChorePlace = Tables['chore_places']['Row'];
 /** Piket satu orang yang dicatat admin, di luar jadwal. */
 export type ChoreDuty = Tables['chore_duties']['Row'];
-export type ChoreRound = Tables['chore_rounds']['Row'] & { readonly slots: readonly WeeklySlot[] };
+/** Jenis piket yang tidak diikuti seseorang dan area yang tidak boleh diberikan kepadanya. */
+export type ChoreLimits = Tables['chore_limits']['Row'];
+/** `placeId` kosong berarti tanpa tempat, yaitu di piket rosok. */
+export type ChoreRound = Tables['chore_rounds']['Row'] & { readonly slots: readonly ChoreSlot[] };
 
 export async function fetchChoreSettings(): Promise<ChoreSettings[]> {
   return unwrap(await supabase.from('chore_settings').select('*'));
@@ -33,15 +35,14 @@ export async function fetchChoreRounds(): Promise<ChoreRound[]> {
   const rounds = unwrap(
     await supabase
       .from('chore_rounds')
-      .select('*, chore_assignments(place_id, student_id, is_lead)')
+      .select('*, chore_assignments(place_id, student_id)')
       .order('starts_on'),
   );
   return rounds.map(({ chore_assignments, ...round }) => ({
     ...round,
     slots: chore_assignments.map((a) => ({
-      placeId: a.place_id,
+      placeId: a.place_id ?? '',
       studentId: a.student_id,
-      isLead: a.is_lead,
     })),
   }));
 }
@@ -81,25 +82,24 @@ export async function addChorePlaces(input: {
 
 export async function updateChorePlace(
   id: string,
-  patch: Partial<Pick<ChorePlace, 'name' | 'is_active' | 'people' | 'note' | 'is_scrap'>>,
+  patch: Partial<
+    Pick<ChorePlace, 'name' | 'sort_order' | 'is_active' | 'people' | 'note' | 'is_scrap'>
+  >,
 ): Promise<void> {
   const rows = unwrap(await supabase.from('chore_places').update(patch).eq('id', id).select('id'));
   if (rows.length === 0) throw new Error('Perubahan belum tersimpan. Muat ulang, lalu coba lagi.');
 }
 
-/** Tandon dan rosok menulis nama tempatnya langsung; server mendaftarkan yang belum ada. */
+/** Tandon menulis nama tempatnya langsung; server mendaftarkan yang belum ada. */
 export interface NamedSlot {
   readonly placeName: string;
   readonly studentId: string;
-  readonly isLead: boolean;
 }
 
-/** Di kuras kamar mandi satu-satunya orang di tiap tempat adalah PJ-nya. */
-const toJson = (slots: readonly ((ChoreSlot & { isLead?: boolean }) | NamedSlot)[]) =>
+const toJson = (slots: readonly (ChoreSlot | NamedSlot)[]) =>
   slots.map((s) => ({
-    ...('placeName' in s ? { place_name: s.placeName } : { place_id: s.placeId }),
+    ...('placeName' in s ? { place_name: s.placeName } : { place_id: s.placeId || null }),
     student_id: s.studentId,
-    is_lead: s.isLead ?? true,
   }));
 
 export async function saveChoreDrafts(input: {
@@ -150,7 +150,7 @@ export async function replaceInChore(input: {
 /** Menyimpan susunan baru secara utuh; untuk semua jenis selain kuras. */
 export async function reviseChoreRound(input: {
   round: ChoreRound;
-  slots: readonly WeeklySlot[];
+  slots: readonly ChoreSlot[];
   reason: string;
 }): Promise<void> {
   unwrap(
@@ -204,10 +204,9 @@ export async function saveChoreDuty(input: {
   kind: ChoreKind;
   studentId: string;
   date: string;
-  /** Kuras dan mingguan memakai id tempat; tandon dan rosok nama tempatnya. Null = tidak ingat. */
+  /** Kuras dan mingguan memakai id tempat; tandon nama tempatnya. Null = tidak ingat. */
   placeId: string | null;
   placeName: string | null;
-  isLead: boolean;
   reason: string;
 }): Promise<void> {
   unwrap(
@@ -218,7 +217,6 @@ export async function saveChoreDuty(input: {
       p_date: input.date,
       p_place: input.placeId,
       p_place_name: input.placeName,
-      p_is_lead: input.isLead,
       p_reason: input.reason,
       p_seen: input.existing?.updated_at ?? null,
     }),
@@ -231,6 +229,27 @@ export async function deleteChoreDuty(duty: ChoreDuty, reason: string): Promise<
       p_id: duty.id,
       p_reason: reason,
       p_seen: duty.updated_at,
+    }),
+  );
+}
+
+export async function fetchChoreLimits(): Promise<ChoreLimits[]> {
+  return unwrap(await supabase.from('chore_limits').select('*'));
+}
+
+export async function saveChoreLimits(input: {
+  studentId: string;
+  skipKinds: readonly ChoreKind[];
+  avoidPlaces: readonly string[];
+  /** Pengaturan yang dilihat admin; null = belum ada. */
+  existing: ChoreLimits | null;
+}): Promise<void> {
+  unwrap(
+    await supabase.rpc('save_chore_limits', {
+      p_student: input.studentId,
+      p_skip_kinds: [...input.skipKinds],
+      p_avoid_places: [...input.avoidPlaces],
+      p_seen: input.existing?.updated_at ?? null,
     }),
   );
 }

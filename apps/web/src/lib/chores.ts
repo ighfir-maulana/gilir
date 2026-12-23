@@ -2,15 +2,16 @@ import {
   adjustWeekly,
   type ChoreAssignment,
   choreRecord,
+  type ChoreSlot,
   compareChoreTurn,
+  fitsSomewhere,
+  type ForbiddenPlaces,
   PLACE_LOOKBACK,
-  type WeeklyAssignment,
   type WeeklyPlace,
-  type WeeklySlot,
 } from '@gilir/scheduler';
 import { unavailableBetween } from '@/lib/absences';
 import type { Unavailability } from '@/services/api';
-import type { ChoreDuty, ChoreKind, ChoreRound } from '@/services/chores';
+import type { ChoreDuty, ChoreKind, ChoreLimits, ChoreRound } from '@/services/chores';
 import { addDays, formatShortDate, formatTime, formatWaDate, weekdayOf, WEEKDAYS } from './dates';
 import { fillPlaceholders, type TemplateSpec } from './waTemplate';
 
@@ -21,13 +22,37 @@ export const CHORE_WORDS: Readonly<
   Record<ChoreKind, { title: string; tab: string; turn: string; did: string }>
 > = {
   bathroom: { title: 'Kuras kamar mandi', tab: 'Kuras', turn: 'menguras', did: 'menguras' },
-  weekly: { title: 'Bersih mingguan', tab: 'Bersih mingguan', turn: 'PJ', did: 'menjadi PJ' },
+  weekly: {
+    title: 'Bersih mingguan',
+    tab: 'Bersih mingguan',
+    turn: 'bersih-bersih',
+    did: 'bersih-bersih',
+  },
   tank: { title: 'Piket tandon', tab: 'Tandon', turn: 'tandon', did: 'piket tandon' },
   scrap: { title: 'Piket rosok', tab: 'Rosok', turn: 'rosok', did: 'piket rosok' },
 };
 
-/** Tandon dan rosok: tidak rutin; tempat dan jumlah orangnya ditentukan setiap kali. */
+/** Tandon dan rosok: tidak rutin; jumlah orangnya ditentukan setiap kali. */
 export const isIncidental = (kind: ChoreKind) => kind === 'tank' || kind === 'scrap';
+
+/** Rosok hanya memakai jumlah orang; yang lain dibagi per tempat. */
+export const hasPlaces = (kind: ChoreKind) => kind !== 'scrap';
+
+/** CR-13: yang ikut dibagi di jenis piket ini. */
+export function participants(
+  activeIds: readonly string[],
+  limits: readonly ChoreLimits[],
+  kind: ChoreKind,
+): string[] {
+  const skipping = new Set(
+    limits.filter((l) => l.skip_kinds.includes(kind)).map((l) => l.student_id),
+  );
+  return activeIds.filter((id) => !skipping.has(id));
+}
+
+/** CR-13: area mingguan yang tidak boleh diberikan kepada tiap orang. */
+export const forbiddenPlaces = (limits: readonly ChoreLimits[]): ForbiddenPlaces =>
+  new Map(limits.map((l) => [l.student_id, new Set(l.avoid_places)]));
 
 /** Piket mingguan disebut menurut harinya, mis. "Bersih Jumat". */
 export function choreTitle(
@@ -70,17 +95,16 @@ export function formatDeadline(round: RoundDates): string {
   return `${formatWaDate(round.due_on)} pukul ${formatTime(round.due_time)}`;
 }
 
-export function toChoreHistory(rounds: readonly ChoreRound[]): WeeklyAssignment[] {
+export function toChoreHistory(rounds: readonly ChoreRound[]): ChoreAssignment[] {
   return rounds.flatMap((r) => r.slots.map((s) => ({ ...s, date: r.starts_on })));
 }
 
 /** Catatan per orang sebagai riwayat giliran. Tempat yang tidak diingat tidak cocok dengan apa pun. */
-export function recordedHistory(duties: readonly ChoreDuty[]): WeeklyAssignment[] {
+export function recordedHistory(duties: readonly ChoreDuty[]): ChoreAssignment[] {
   return duties.map((d) => ({
     date: d.done_on,
     placeId: d.place_id ?? '',
     studentId: d.student_id,
-    isLead: d.is_lead,
   }));
 }
 
@@ -131,37 +155,47 @@ export interface AdjustItem {
 }
 
 export interface WeeklyAdjustment {
-  readonly slots: readonly WeeklySlot[];
+  readonly slots: readonly ChoreSlot[];
   readonly removed: readonly string[];
   readonly added: readonly string[];
+  /** Tercantum di area yang tidak boleh diberikan kepadanya. */
+  readonly misplaced: readonly string[];
 }
 
-/** Penyesuaian susunan mingguan terhadap izin dan daftar santri terbaru; null = sudah cocok. */
+/** Penyesuaian susunan mingguan terhadap izin, batasan, dan daftar santri; null = sudah cocok. */
 export function weeklyAdjustment(input: {
   round: ChoreRound;
   rounds: readonly ChoreRound[];
   places: readonly WeeklyPlace[];
   activeIds: readonly string[];
   periods: readonly Unavailability[];
+  forbidden?: ForbiddenPlaces | undefined;
   /** Giliran yang tercatat di luar jadwal. */
-  extraHistory?: readonly WeeklyAssignment[];
+  extraHistory?: readonly ChoreAssignment[];
 }): WeeklyAdjustment | null {
-  const { round } = input;
+  const { round, forbidden } = input;
+  const areas = [...new Set(round.slots.map((s) => s.placeId))];
   const away = unavailableBetween(input.periods, round.starts_on, round.due_on);
   const listed = new Set(round.slots.map((s) => s.studentId));
-  const joining = new Set(input.activeIds.filter((id) => !away.has(id)));
+  const joining = new Set(
+    input.activeIds.filter((id) => !away.has(id) && fitsSomewhere(id, areas, forbidden)),
+  );
   const removed = [...listed].filter((id) => !joining.has(id));
   const added = [...joining].filter((id) => !listed.has(id));
-  if (removed.length === 0 && added.length === 0) return null;
+  const misplaced = round.slots
+    .filter((s) => joining.has(s.studentId) && forbidden?.get(s.studentId)?.has(s.placeId))
+    .map((s) => s.studentId);
+  if (removed.length + added.length + misplaced.length === 0) return null;
   const slots = adjustWeekly({
     date: round.starts_on,
     slots: round.slots,
     places: input.places,
-    activeStudentIds: input.activeIds,
+    activeStudentIds: [...joining],
     unavailableIds: away,
+    ...(forbidden && { forbidden }),
     history: [...toChoreHistory(input.rounds), ...(input.extraHistory ?? [])],
   });
-  return { slots, removed, added };
+  return { slots, removed, added, misplaced };
 }
 
 /** Jadwal dianggap hampir habis bila tidak ada putaran baru dalam seminggu. */
@@ -176,9 +210,11 @@ export function choreSteps(input: {
   now: string;
   rounds: readonly ChoreRound[];
   placeCount: number;
+  /** Yang ikut jenis piket ini, dari participants(). */
   activeIds: readonly string[];
   periods: readonly Unavailability[];
-  extraHistory?: readonly WeeklyAssignment[];
+  forbidden?: ForbiddenPlaces | undefined;
+  extraHistory?: readonly ChoreAssignment[];
 }): ChoreStep[] {
   const steps: ChoreStep[] = [];
   const active = new Set(input.activeIds);
@@ -243,47 +279,27 @@ export function adminStep(
 export type WeeklyChange =
   | { type: 'swap'; studentId: string; withId: string }
   | { type: 'move'; studentId: string; placeId: string }
-  | { type: 'lead'; studentId: string }
   | { type: 'remove'; studentId: string };
 
-/** Susunan baru setelah satu perubahan. Area yang kehilangan PJ mendapat PJ dari anggotanya. */
-export function changeWeekly(input: {
-  slots: readonly WeeklySlot[];
-  date: string;
-  history: readonly WeeklyAssignment[];
-  change: WeeklyChange;
-}): readonly WeeklySlot[] {
-  const { slots, change } = input;
-  const own = slots.find((s) => s.studentId === change.studentId);
-  if (!own) return slots;
+/** Susunan baru setelah satu perubahan. */
+export function changeWeekly(
+  slots: readonly ChoreSlot[],
+  change: WeeklyChange,
+): readonly ChoreSlot[] {
+  const { studentId } = change;
   switch (change.type) {
     case 'swap':
       return slots.map((s) =>
-        s.studentId === change.studentId
+        s.studentId === studentId
           ? { ...s, studentId: change.withId }
           : s.studentId === change.withId
-            ? { ...s, studentId: change.studentId }
+            ? { ...s, studentId }
             : s,
       );
-    case 'lead':
-      return slots.map((s) =>
-        s.placeId === own.placeId ? { ...s, isLead: s.studentId === change.studentId } : s,
-      );
     case 'move':
-    case 'remove': {
-      const changed =
-        change.type === 'remove'
-          ? slots.filter((s) => s !== own)
-          : slots.map((s) => (s === own ? { ...s, placeId: change.placeId, isLead: false } : s));
-      return adjustWeekly({
-        date: input.date,
-        slots: changed,
-        places: [],
-        activeStudentIds: changed.map((s) => s.studentId),
-        unavailableIds: new Set(),
-        history: input.history,
-      });
-    }
+      return slots.map((s) => (s.studentId === studentId ? { ...s, placeId: change.placeId } : s));
+    case 'remove':
+      return slots.filter((s) => s.studentId !== studentId);
   }
 }
 
@@ -336,7 +352,8 @@ export function replacementOptions(input: {
       const record = choreRecord(history, id, round.starts_on);
       const upcoming = later.find((r) => r.slots.some((s) => s.studentId === id)) ?? null;
       const swap = upcoming && canTakeLater(upcoming) ? upcoming : null;
-      const repeats = record.places.slice(0, PLACE_LOOKBACK).includes(placeId);
+      const repeats =
+        hasPlaces(round.kind) && record.places.slice(0, PLACE_LOOKBACK).includes(placeId);
       const turn = record.lastDate
         ? `Terakhir ${formatShortDate(record.lastDate)}, sudah ${record.total} kali`
         : `Belum pernah ${words.did}`;
@@ -393,7 +410,10 @@ Kalau berhalangan, segera hubungi sie kebersihan.`,
 };
 
 export const incidentalTemplate = (kind: ChoreKind): TemplateSpec => ({
-  labels: { tanggal: 'Hari dan tanggal', daftar: 'Daftar tempat dan nama' },
+  labels: {
+    tanggal: 'Hari dan tanggal',
+    daftar: hasPlaces(kind) ? 'Daftar tempat dan nama' : 'Daftar nama',
+  },
   required: ['tanggal', 'daftar'],
   starter: `Assalamu'alaikum warahmatullahi wabarakatuh
 
@@ -405,13 +425,16 @@ export const incidentalTemplate = (kind: ChoreKind): TemplateSpec => ({
 Kalau berhalangan, segera hubungi sie kebersihan.`,
 });
 
+/** Area tanpa nama (rosok) ditulis sebagai daftar nama saja. */
 export function renderIncidentalText(
   template: string,
   round: { starts_on: string; areas: readonly { name: string; people: readonly string[] }[] },
 ): string {
   return fillPlaceholders(template, {
     tanggal: formatWaDate(round.starts_on),
-    daftar: round.areas.map((a) => [`*${a.name}:*`, ...a.people].join('\n')).join('\n\n'),
+    daftar: round.areas
+      .map((a) => [...(a.name ? [`*${a.name}:*`] : []), ...a.people].join('\n'))
+      .join('\n\n'),
   });
 }
 
@@ -429,7 +452,7 @@ export const WEEKLY_TEMPLATE: TemplateSpec = {
 
 {{daftar}}
 
-Nama yang ditebalkan adalah PJ. PJ mengatur anggotanya, menyiapkan alat, dan mengembalikannya setelah selesai.
+Siapkan alatnya bersama, dan kembalikan setelah selesai.
 Kalau berhalangan atau belum tercantum, segera hubungi sie kebersihan.`,
 };
 
@@ -438,12 +461,11 @@ export interface WeeklyMessage {
   readonly areas: readonly { name: string; note: string | null; people: readonly string[] }[];
 }
 
-/** Susunan per area untuk layar dan pengumuman; PJ selalu di urutan pertama. */
-export function groupByArea(slots: readonly WeeklySlot[]): { placeId: string; people: string[] }[] {
+/** Susunan per area untuk layar dan pengumuman. */
+export function groupByArea(slots: readonly ChoreSlot[]): { placeId: string; people: string[] }[] {
   const groups = new Map<string, string[]>();
   for (const s of slots) {
-    const people = groups.get(s.placeId) ?? [];
-    groups.set(s.placeId, s.isLead ? [s.studentId, ...people] : [...people, s.studentId]);
+    groups.set(s.placeId, [...(groups.get(s.placeId) ?? []), s.studentId]);
   }
   return [...groups].map(([placeId, people]) => ({ placeId, people }));
 }
@@ -453,12 +475,7 @@ export function renderWeeklyText(template: string, rounds: readonly WeeklyMessag
   const list = (round: WeeklyMessage, withNotes: boolean) =>
     round.areas
       .map((a) =>
-        [
-          `*${a.name}:*`,
-          ...(withNotes && a.note ? [a.note] : []),
-          `*${a.people[0]}*`,
-          ...a.people.slice(1),
-        ].join('\n'),
+        [`*${a.name}:*`, ...(withNotes && a.note ? [a.note] : []), ...a.people].join('\n'),
       )
       .join('\n\n');
   if (rounds.length === 1) {
@@ -494,12 +511,13 @@ export function renderChoreText(template: string, rounds: readonly ChoreMessage[
   ].join('\n\n');
 }
 
-/** Ringkasan satu baris; yang mingguan cukup menyebut PJ karena pesertanya banyak. */
+/** Ringkasan satu baris; yang mingguan cukup jumlahnya karena pesertanya banyak. */
 export function roundSummary(
   round: ChoreRound,
   data: { kind: ChoreKind; nameOf: (id: string) => string },
 ): string {
-  if (data.kind !== 'weekly') return round.slots.map((s) => data.nameOf(s.studentId)).join(', ');
-  const leads = round.slots.filter((s) => s.isLead).map((s) => data.nameOf(s.studentId));
-  return `${round.slots.length} orang. PJ: ${leads.join(', ')}`;
+  if (data.kind === 'weekly') {
+    return `${round.slots.length} orang di ${groupByArea(round.slots).length} area`;
+  }
+  return round.slots.map((s) => data.nameOf(s.studentId)).join(', ');
 }

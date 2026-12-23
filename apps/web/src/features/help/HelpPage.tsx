@@ -65,7 +65,7 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
     steps: [
       'Di Beranda, pilih tab bersih-bersih di bagian atas, lalu tekan "Buat jadwal".',
       'Hilangkan centang area yang tidak dibersihkan minggu ini, lalu tekan "Buat jadwal".',
-      'Periksa susunannya, sahkan, lalu bagikan ke grup. Nama yang tebal adalah PJ.',
+      'Periksa susunannya, sahkan, lalu bagikan ke grup.',
     ],
   },
   {
@@ -73,8 +73,8 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
     q: 'Ada yang berhalangan ikut bersih-bersih',
     steps: [
       'Catat izin atau sakitnya di menu Santri.',
-      'Buka Beranda, tekan "Lihat perubahannya", lalu "Simpan penyesuaian". Kalau ia PJ, penggantinya dipilihkan.',
-      'Untuk menukar orang atau PJ, tekan "Ubah susunan", lalu tekan namanya.',
+      'Buka Beranda, tekan "Lihat perubahannya", lalu "Simpan penyesuaian".',
+      'Untuk menukar orang, tekan "Ubah susunan", lalu tekan namanya.',
     ],
   },
   {
@@ -82,8 +82,25 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
     q: 'Membuat piket tandon atau rosok',
     steps: [
       'Di Beranda, pilih tab Tandon atau Rosok, lalu tekan tombol "Buat".',
-      'Isi tanggal, tempat, dan jumlah orangnya. Orangnya dipilih otomatis dari yang paling lama belum kebagian.',
+      'Isi tanggal dan jumlah orangnya. Untuk tandon, isi juga tempatnya. Orangnya dipilih otomatis dari yang paling lama belum kebagian.',
       'Periksa, sahkan, lalu bagikan. Kalau ada yang berhalangan, tekan "Ganti santri", lalu tekan namanya.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Ada yang tidak ikut piket tertentu, atau tidak boleh di area tertentu (admin)',
+    steps: [
+      'Buka Santri, tekan namanya, lalu "Atur piket dan area".',
+      'Centang piket yang tidak ia ikuti, misalnya karena menjadi pengawas, atau area yang tidak boleh diberikan kepadanya.',
+      'Kalau jadwalnya sudah telanjur dibuat, buka Beranda. Penyesuaiannya sudah disiapkan.',
+    ],
+  },
+  {
+    only: 'cleaning',
+    q: 'Menambah, mengubah, atau menghapus area bersih-bersih (admin)',
+    steps: [
+      'Buka Atur, lalu pilih tab bersih-bersih.',
+      'Tekan "Tambah area", atau "Ubah" di samping namanya. Tombol "Hapus area" ada di dalamnya.',
     ],
   },
   {
@@ -97,7 +114,7 @@ const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSectio
   },
   {
     only: 'cleaning',
-    q: 'Mengubah tempat, area, hari, atau teks WhatsApp (admin)',
+    q: 'Mengubah tempat, hari, atau teks WhatsApp (admin)',
     steps: [
       'Buka Atur, lalu ubah bagian yang perlu. Hari dan tempat baru berlaku untuk jadwal yang dibuat setelahnya.',
     ],

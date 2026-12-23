@@ -1,7 +1,7 @@
 -- Piket sesuai keadaan: tandon dan rosok.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 delete from public.chore_rounds;
 delete from public.chore_places;
 
@@ -16,10 +16,13 @@ values ('55555555-5555-5555-5555-555555555555', 'Petugas', 'operator', 'cleaning
 create function pg_temp.sid(p_n int) returns uuid language sql as $$
   select id from public.students where nickname = 'Santri ' || lpad(p_n::text, 2, '0');
 $$;
--- Orang pertama menjadi penanda PJ.
 create function pg_temp.slots(p_place text, variadic p_people int[]) returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object('place_name', p_place, 'student_id', pg_temp.sid(n), 'is_lead', i = 1) order by i)
+  select jsonb_agg(jsonb_build_object('place_name', p_place, 'student_id', pg_temp.sid(n)) order by i)
   from unnest(p_people) with ordinality u (n, i);
+$$;
+-- Rosok tidak memakai tempat.
+create function pg_temp.people(variadic p_people int[]) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('student_id', pg_temp.sid(n))) from unnest(p_people) n;
 $$;
 create function pg_temp.draft(p_in int, p_slots jsonb) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('starts_on', public.today_wib() + p_in, 'base_revision', null,
@@ -46,13 +49,14 @@ select is((select due_on = starts_on from public.chore_rounds where id = pg_temp
 select lives_ok($$select pg_temp.publish('tank', 1)$$, 'disahkan');
 
 -- CR-04
-select lives_ok($$select public.save_chore_drafts('scrap', pg_temp.draft(2, pg_temp.slots('Gudang', 1, 7)))$$, 'piket lain di hari berbeda boleh');
-select throws_like($$select public.save_chore_drafts('scrap', pg_temp.draft(1, pg_temp.slots('Gudang', 1, 8)))$$, '%piket lain%Santri 01%', 'dua piket bergiliran di hari yang sama ditolak');
-select lives_ok($$select public.save_chore_drafts('scrap', pg_temp.draft(1, pg_temp.slots('Gudang', 8, 9)))$$, 'orang lain boleh');
-select throws_like($$select public.revise_chore_round(pg_temp.rid('scrap', 1), pg_temp.slots('Gudang', 8), null, pg_temp.rev('scrap', 1))$$, '%Daftar tempat%', 'perubahan memakai tempat yang terdaftar');
-select throws_like($$select public.revise_chore_round(pg_temp.rid('scrap', 1),
-  (select jsonb_agg(jsonb_build_object('place_id', id, 'student_id', pg_temp.sid(2))) from public.chore_places where name = 'Gudang'), null, pg_temp.rev('scrap', 1))$$,
+select lives_ok($$select public.save_chore_drafts('scrap', pg_temp.draft(2, pg_temp.people(1, 7)))$$, 'piket lain di hari berbeda boleh');
+select throws_like($$select public.save_chore_drafts('scrap', pg_temp.draft(1, pg_temp.people(1, 8)))$$, '%piket lain%Santri 01%', 'dua piket bergiliran di hari yang sama ditolak');
+select lives_ok($$select public.save_chore_drafts('scrap', pg_temp.draft(1, pg_temp.people(8, 9)))$$, 'orang lain boleh');
+select is((select count(*) from public.chore_assignments where round_id = pg_temp.rid('scrap', 1) and place_id is null), 2::bigint, 'rosok tersimpan tanpa tempat');
+select throws_like($$select public.revise_chore_round(pg_temp.rid('tank', 8), pg_temp.slots('Tandon Baru', 4), null, pg_temp.rev('tank', 8))$$, '%Daftar tempat%', 'perubahan memakai tempat yang terdaftar');
+select throws_like($$select public.revise_chore_round(pg_temp.rid('scrap', 1), pg_temp.people(2, 9), null, pg_temp.rev('scrap', 1))$$,
   '%piket lain%Santri 02%', 'penggantinya juga diperiksa');
+select lives_ok($$select public.revise_chore_round(pg_temp.rid('scrap', 1), pg_temp.people(10, 9), null, pg_temp.rev('scrap', 1))$$, 'diganti orang lain');
 
 select throws_ok($$select public.record_past_chore('tank', public.today_wib() - 3, pg_temp.slots('Tandon Atas', 9))$$, '42501', null, 'operator tidak mencatat yang lalu');
 select pg_temp.login('44444444-4444-4444-4444-444444444444');

@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Dialog, Field, Notice } from '@/components/ui';
-import { CHORE_WORDS, toChoreHistory } from '@/lib/chores';
+import { CHORE_WORDS, hasPlaces, toChoreHistory } from '@/lib/chores';
 import { addDays, formatWaDate } from '@/lib/dates';
 import { matchNames } from '@/lib/names';
 import { unavailableBetween } from '@/lib/absences';
@@ -23,14 +23,15 @@ interface Row {
 
 const nameKey = (name: string) => name.trim().toLowerCase();
 
-/** Jumlah orang terakhir kali tempat ini dikerjakan. */
+/** Jumlah orang terakhir kali tempat ini dikerjakan; untuk rosok, terakhir kali ada piket. */
 function usualPeople(data: ChoreData, name: string): number | null {
+  if (!hasPlaces(data.kind)) return data.rounds.at(-1)?.slots.length ?? null;
   const place = data.places.find((p) => nameKey(p.name) === nameKey(name));
   const last = data.rounds.filter((r) => r.slots.some((s) => s.placeId === place?.id)).at(-1);
   return last ? last.slots.filter((s) => s.placeId === place?.id).length : null;
 }
 
-/** Tandon dan rosok: pengurus mengisi tempat, tanggal, dan jumlah; aplikasi memilih orangnya. */
+/** Pengurus mengisi tanggal, jumlah orang, dan (untuk tandon) tempatnya; aplikasi memilih orangnya. */
 export function IncidentalDialog({
   data,
   onDone,
@@ -42,7 +43,14 @@ export function IncidentalDialog({
 }) {
   const words = CHORE_WORDS[data.kind];
   const [date, setDate] = useState(data.today);
-  const [rows, setRows] = useState<readonly Row[]>([{ key: 0, name: '', people: DEFAULT_PEOPLE }]);
+  const withPlaces = hasPlaces(data.kind);
+  const [rows, setRows] = useState<readonly Row[]>(() => [
+    {
+      key: 0,
+      name: '',
+      people: (withPlaces ? null : usualPeople(data, '')) ?? DEFAULT_PEOPLE,
+    },
+  ]);
   const [error, setError] = useState<string | null>(null);
   const save = useInvalidatingMutation(saveChoreDrafts);
   const taken = data.rounds.some((r) => r.starts_on === date);
@@ -68,7 +76,7 @@ export function IncidentalDialog({
     const result = generateChore({
       date,
       placeIds: rows.flatMap((r, i) => Array.from({ length: r.people }, () => placeIds[i]!)),
-      activeStudentIds: data.activeIds,
+      activeStudentIds: data.joiningIds,
       unavailableIds: new Set([
         ...unavailableBetween(data.periods, date, date),
         ...data.busyBetween(date, date),
@@ -83,11 +91,12 @@ export function IncidentalDialog({
       );
       return;
     }
-    const slots = result.value.map((s, i, all) => ({
-      placeName: names[placeIds.indexOf(s.placeId)]!,
-      studentId: s.studentId,
-      isLead: all.findIndex((x) => x.placeId === s.placeId) === i,
-    }));
+    const slots = withPlaces
+      ? result.value.map((s) => ({
+          placeName: names[placeIds.indexOf(s.placeId)]!,
+          studentId: s.studentId,
+        }))
+      : result.value;
     try {
       await save.mutateAsync({ kind: data.kind, rounds: [{ date, slots }], seed });
       onDone();
@@ -108,18 +117,25 @@ export function IncidentalDialog({
           required
         />
         {rows.map((row, i) => (
-          <fieldset key={row.key} className="grid grid-cols-[1fr_6rem] items-end gap-3">
-            <legend className="sr-only">Tempat {i + 1}</legend>
-            <PlaceField
-              places={data.activePlaces}
-              value={row.name}
-              onChange={(name) => {
-                const usual = usualPeople(data, name);
-                update(row.key, { name, ...(usual && { people: usual }) });
-              }}
-            />
+          <fieldset
+            key={row.key}
+            className={withPlaces ? 'grid grid-cols-[1fr_6rem] items-end gap-3' : ''}
+          >
+            {withPlaces && (
+              <>
+                <legend className="sr-only">Tempat {i + 1}</legend>
+                <PlaceField
+                  places={data.activePlaces}
+                  value={row.name}
+                  onChange={(name) => {
+                    const usual = usualPeople(data, name);
+                    update(row.key, { name, ...(usual && { people: usual }) });
+                  }}
+                />
+              </>
+            )}
             <Field
-              label="Orang"
+              label={withPlaces ? 'Orang' : 'Jumlah orang'}
               type="number"
               inputMode="numeric"
               min={1}
@@ -143,17 +159,19 @@ export function IncidentalDialog({
             )}
           </fieldset>
         ))}
-        <Button
-          variant="quiet"
-          onClick={() =>
-            setRows([
-              ...rows,
-              { key: Math.max(...rows.map((r) => r.key)) + 1, name: '', people: DEFAULT_PEOPLE },
-            ])
-          }
-        >
-          <Plus className="size-4" aria-hidden /> Tambah tempat lain
-        </Button>
+        {withPlaces && (
+          <Button
+            variant="quiet"
+            onClick={() =>
+              setRows([
+                ...rows,
+                { key: Math.max(...rows.map((r) => r.key)) + 1, name: '', people: DEFAULT_PEOPLE },
+              ])
+            }
+          >
+            <Plus className="size-4" aria-hidden /> Tambah tempat lain
+          </Button>
+        )}
         <p className="text-ink-soft">
           Dipilih dari yang paling lama belum {words.did}. Yang izin atau punya piket lain di hari
           itu dilewati.
@@ -200,11 +218,11 @@ export function IncidentalPastDialog({ data, onClose }: { data: ChoreData; onClo
       await save.mutateAsync({
         kind: data.kind,
         date,
-        slots: people.map((studentId, i) => ({
-          placeName: place.trim(),
-          studentId,
-          isLead: i === 0,
-        })),
+        slots: people.map((studentId) =>
+          hasPlaces(data.kind)
+            ? { placeName: place.trim(), studentId }
+            : { placeId: '', studentId },
+        ),
       });
       toast('Piket yang lalu dicatat.');
       onClose();
@@ -228,7 +246,9 @@ export function IncidentalPastDialog({ data, onClose }: { data: ChoreData; onClo
           onChange={(e) => e.target.value && setDate(e.target.value)}
           required
         />
-        <PlaceField places={data.activePlaces} value={place} onChange={setPlace} />
+        {hasPlaces(data.kind) && (
+          <PlaceField places={data.activePlaces} value={place} onChange={setPlace} />
+        )}
         <label className="block">
           <span className="text-sm font-semibold">Yang bertugas, satu nama per baris</span>
           <textarea

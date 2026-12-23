@@ -16,6 +16,7 @@ export const keys = {
   chorePlaces: ['chorePlaces'] as const,
   choreRounds: ['choreRounds'] as const,
   choreDuties: ['choreDuties'] as const,
+  choreLimits: ['choreLimits'] as const,
   manageableSections: ['manageableSections'] as const,
 };
 
@@ -47,6 +48,8 @@ export const useChoreRounds = (enabled = true) =>
   useQuery({ queryKey: keys.choreRounds, queryFn: chores.fetchChoreRounds, enabled });
 export const useChoreDuties = (enabled = true) =>
   useQuery({ queryKey: keys.choreDuties, queryFn: chores.fetchChoreDuties, enabled });
+export const useChoreLimits = (enabled = true) =>
+  useQuery({ queryKey: keys.choreLimits, queryFn: chores.fetchChoreLimits, enabled });
 
 export const useManageableSections = () =>
   useQuery({ queryKey: keys.manageableSections, queryFn: api.fetchManageableSections });

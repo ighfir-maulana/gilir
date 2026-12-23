@@ -16,9 +16,10 @@ import {
   type Unavailability,
 } from '@/services/api';
 import { useSignedIn } from '@/features/auth/AuthProvider';
-import type { ChoreDuty, ChorePlace } from '@/services/chores';
+import type { ChoreDuty, ChoreLimits, ChorePlace } from '@/services/chores';
 import { useChoreSettings, useInvalidatingMutation } from '@/services/queries';
 import { ChoreDutyDialog } from './ChoreDutyDialog';
+import { ChoreLimitsDialog, describeLimits } from './ChoreLimitsDialog';
 import { DutyDialog } from './DutyDialog';
 import { DutySection, type DutyItem } from './DutySection';
 import type { PastChore } from './pastChores';
@@ -37,6 +38,7 @@ export function StudentDialog({
   duties,
   chores,
   places,
+  limits,
   onClose,
 }: {
   student: Student;
@@ -46,6 +48,7 @@ export function StudentDialog({
   duties: readonly PastDuty[];
   chores: readonly PastChore[];
   places: readonly ChorePlace[];
+  limits: ChoreLimits | null;
   onClose: () => void;
 }) {
   const { isAdmin, isSecurity } = useSignedIn();
@@ -53,6 +56,7 @@ export function StudentDialog({
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [limiting, setLimiting] = useState(false);
   const [recording, setRecording] = useState<{
     duty: ManualDuty | null;
     chore: ChoreDuty | null;
@@ -119,12 +123,11 @@ export function StudentDialog({
           ? () => setRecording({ duty: manual, chore: null })
           : { href: `/riwayat?malam=${night}` },
       }))
-    : chores.map(({ kind, date, placeId, isLead, source }) => ({
+    : chores.map(({ kind, date, placeId, source }) => ({
         key: `${kind} ${date} ${'duty' in source ? source.duty.id : source.roundId}`,
         title: `${choreTitle(kind, settings.data?.find((x) => x.kind === kind)?.start_weekday, 'tab')}, ${formatWaDate(date)}`,
         detail: [
           places.find((p) => p.id === placeId)?.name,
-          isLead && 'PJ',
           'duty' in source ? 'dicatat admin' : 'dari jadwal',
         ]
           .filter(Boolean)
@@ -146,6 +149,16 @@ export function StudentDialog({
         duty={recording.chore}
         places={places}
         onClose={close}
+      />
+    );
+  }
+  if (limiting) {
+    return (
+      <ChoreLimitsDialog
+        student={student}
+        existing={limits}
+        places={places}
+        onClose={() => setLimiting(false)}
       />
     );
   }
@@ -289,6 +302,26 @@ export function StudentDialog({
             canEdit={isAdmin}
             onAdd={() => setRecording({ duty: null, chore: null })}
           />
+
+          {!isSecurity && (
+            <section aria-labelledby="ikut" className="mt-5 border-t border-line pt-4">
+              <h3 id="ikut" className="font-bold">
+                Piket yang diikuti
+              </h3>
+              <p className="mt-1 text-ink-soft">
+                {describeLimits(
+                  limits,
+                  places,
+                  settings.data?.find((x) => x.kind === 'weekly')?.start_weekday,
+                ) ?? 'Ikut semua piket, di semua area.'}
+              </p>
+              {isAdmin && (
+                <Button variant="secondary" className="mt-3" onClick={() => setLimiting(true)}>
+                  Atur piket dan area
+                </Button>
+              )}
+            </section>
+          )}
 
           {isSecurity && (
             <>

@@ -54,8 +54,8 @@ type ChoreDutyRow = {
   kind: Database['public']['Enums']['chore_kind'];
   student_id: string;
   done_on: string;
+  /** Null = tidak diingat, atau rosok yang tidak memakai tempat. */
   place_id: string | null;
-  is_lead: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -119,9 +119,15 @@ type ChoreRoundRow = {
 };
 type ChoreAssignmentRow = {
   round_id: string;
-  place_id: string;
+  /** Null hanya untuk rosok. */
+  place_id: string | null;
   student_id: string;
-  is_lead: boolean;
+};
+type ChoreLimitsRow = {
+  student_id: string;
+  skip_kinds: Database['public']['Enums']['chore_kind'][];
+  avoid_places: string[];
+  updated_at: string;
 };
 type StudentStatsRow = {
   student_id: string;
@@ -223,6 +229,7 @@ export interface Database {
         Relationships: [];
       };
       chore_duties: { Row: Row<ChoreDutyRow>; Insert: never; Update: never; Relationships: [] };
+      chore_limits: { Row: Row<ChoreLimitsRow>; Insert: never; Update: never; Relationships: [] };
       chore_rounds: { Row: Row<ChoreRoundRow>; Insert: never; Update: never; Relationships: [] };
       chore_assignments: {
         Row: Row<ChoreAssignmentRow>;
@@ -317,8 +324,16 @@ export interface Database {
           p_date: string;
           p_place: string | null;
           p_place_name: string | null;
-          p_is_lead: boolean;
           p_reason: string | null;
+          p_seen: string | null;
+        };
+        Returns: undefined;
+      };
+      save_chore_limits: {
+        Args: {
+          p_student: string;
+          p_skip_kinds: Database['public']['Enums']['chore_kind'][];
+          p_avoid_places: string[];
           p_seen: string | null;
         };
         Returns: undefined;

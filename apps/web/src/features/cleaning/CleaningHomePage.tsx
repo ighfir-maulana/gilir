@@ -7,6 +7,7 @@ import { useChoreData, type ChoreData } from './useChoreData';
 const stepsOf = (data: ChoreData): ChoreStep[] =>
   choreSteps({
     ...data,
+    activeIds: data.joiningIds,
     placeCount: data.activePlaces.length,
     incidental: isIncidental(data.kind),
     ...(data.kind === 'weekly' && {

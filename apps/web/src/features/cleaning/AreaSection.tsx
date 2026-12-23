@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useToast } from '@/components/Toast';
-import { Button, Dialog, Field, Notice } from '@/components/ui';
+import { Button, ConfirmDialog, Dialog, Field, Notice } from '@/components/ui';
 import { addChorePlaces, updateChorePlace, type ChorePlace } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 
@@ -8,12 +8,14 @@ type Editing = ChorePlace | 'new';
 
 /** Area bersih mingguan: nama, jumlah orang yang biasa, dan catatan untuk pengumuman. */
 export function AreaSection({
-  areas,
+  places,
   studentCount,
 }: {
-  areas: readonly ChorePlace[];
+  /** Termasuk area yang sudah dihapus, supaya nama yang sama dipakai kembali. */
+  places: readonly ChorePlace[];
   studentCount: number;
 }) {
+  const areas = places.filter((p) => p.is_active);
   const [editing, setEditing] = useState<Editing | null>(null);
   const total = areas.reduce((sum, a) => sum + a.people, 0);
 
@@ -53,14 +55,15 @@ export function AreaSection({
             ))}
           </ul>
           <p className="mt-3 max-w-prose text-ink-soft">
-            Semua area butuh {total} orang, santri aktif ada {studentCount}. Kalau tidak pas, jumlah
-            di tiap area disesuaikan otomatis.
+            Semua area butuh {total} orang, yang ikut ada {studentCount}. Kalau tidak pas, jumlah di
+            tiap area disesuaikan otomatis.
           </p>
         </>
       )}
       {editing && (
         <AreaDialog
           area={editing === 'new' ? null : editing}
+          deleted={places.filter((p) => !p.is_active)}
           after={Math.max(0, ...areas.map((a) => a.sort_order))}
           onClose={() => setEditing(null)}
         />
@@ -71,15 +74,18 @@ export function AreaSection({
 
 function AreaDialog({
   area,
+  deleted,
   after,
   onClose,
 }: {
   area: ChorePlace | null;
+  deleted: readonly ChorePlace[];
   after: number;
   onClose: () => void;
 }) {
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const mutate = useInvalidatingMutation(async (action: () => Promise<void>) => action());
 
   async function run(action: () => Promise<void>, done: string) {
@@ -89,6 +95,7 @@ function AreaDialog({
       toast(done);
       onClose();
     } catch (e) {
+      setDeleting(false);
       setError((e as Error).message);
     }
   }
@@ -101,17 +108,42 @@ function AreaDialog({
     const note = String(form.get('note')).trim() || null;
     const is_scrap = form.get('scrap') === 'on';
     if (!name) return;
+    // Area yang pernah dihapus dipakai kembali, supaya riwayatnya tetap dihitung.
+    const former = deleted.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+    const values = { name, people, note, is_scrap };
     void run(
       () =>
         area
-          ? updateChorePlace(area.id, { name, people, note, is_scrap })
-          : addChorePlaces({ kind: 'weekly', places: [{ name, people, note, is_scrap }], after }),
+          ? updateChorePlace(area.id, values)
+          : former
+            ? updateChorePlace(former.id, { ...values, is_active: true, sort_order: after + 1 })
+            : addChorePlaces({ kind: 'weekly', places: [values], after }),
       area ? 'Area disimpan.' : `${name} ditambahkan.`,
     );
   }
 
+  if (area && deleting) {
+    return (
+      <ConfirmDialog
+        title={`Hapus area ${area.name}?`}
+        confirmLabel="Ya, hapus"
+        busy={mutate.isPending}
+        onConfirm={() =>
+          void run(
+            () => updateChorePlace(area.id, { is_active: false }),
+            `${area.name} dihapus dari daftar area.`,
+          )
+        }
+        onClose={() => setDeleting(false)}
+      >
+        Area ini tidak dibagi lagi di jadwal baru. Riwayat dan jadwal yang sudah dibuat tetap ada.
+        Kalau hanya libur minggu ini, cukup hilangkan centangnya saat membuat jadwal.
+      </ConfirmDialog>
+    );
+  }
+
   return (
-    <Dialog open onClose={onClose} title={area ? area.name : 'Tambah area'}>
+    <Dialog open onClose={onClose} title={area ? `Ubah ${area.name}` : 'Tambah area'}>
       <form onSubmit={onSubmit} className="space-y-4">
         <Field
           label="Nama area"
@@ -123,7 +155,6 @@ function AreaDialog({
         />
         <Field
           label="Jumlah orang yang biasa"
-          hint="Termasuk PJ."
           name="people"
           type="number"
           inputMode="numeric"
@@ -166,21 +197,9 @@ function AreaDialog({
       </form>
       {area && (
         <div className="mt-5 border-t border-line pt-3">
-          <Button
-            variant="danger"
-            disabled={mutate.isPending}
-            onClick={() =>
-              void run(
-                () => updateChorePlace(area.id, { is_active: false }),
-                `${area.name} tidak dibagi lagi.`,
-              )
-            }
-          >
-            Tidak dipakai lagi
+          <Button variant="danger" onClick={() => setDeleting(true)}>
+            Hapus area
           </Button>
-          <p className="mt-2 text-sm text-ink-soft">
-            Kalau hanya libur minggu ini, tidak perlu dihapus. Cukup matikan saat membuat jadwal.
-          </p>
         </div>
       )}
     </Dialog>

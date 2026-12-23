@@ -209,7 +209,7 @@ export function StudentsPage() {
             type="button"
             aria-pressed={filter === f.value}
             onClick={() => setFilter(f.value)}
-            className={`-mb-px min-h-11 border-b-2 ${filter === f.value ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}
+            className={`-mb-px min-h-11 border-b-2 ${filter === f.value ? 'border-daun text-daun' : 'border-transparent text-ink-soft hover:text-ink'}`}
           >
             {f.value === 'away' && !isSecurity ? 'Berhalangan' : f.label}{' '}
             <span className="font-normal tabular-nums">{counts[f.value]}</span>

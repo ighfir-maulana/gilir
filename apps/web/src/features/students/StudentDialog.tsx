@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { choiceLabel } from '../../components/choice';
 import { useToast } from '@/components/Toast';
 import { Button, ConfirmDialog, Dialog, Field, Notice } from '@/components/ui';
 import { choreTitle } from '@/lib/chores';
@@ -258,10 +259,7 @@ export function StudentDialog({
               </legend>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {Object.entries(KIND_LABEL).map(([value, label]) => (
-                  <label
-                    key={value}
-                    className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-control font-semibold has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"
-                  >
+                  <label key={value} className={choiceLabel}>
                     <input
                       type="radio"
                       name="kind"
@@ -342,7 +340,7 @@ export function StudentDialog({
                     defaultValue={student.full_name ?? ''}
                     maxLength={100}
                   />
-                  <Button type="submit" variant="secondary" disabled={mutate.isPending}>
+                  <Button type="submit" disabled={mutate.isPending}>
                     Simpan nama
                   </Button>
                 </form>

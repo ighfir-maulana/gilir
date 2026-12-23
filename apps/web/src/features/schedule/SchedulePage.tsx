@@ -6,7 +6,8 @@ import { Button, Dialog, Loading, Notice, useDocumentTitle } from '@/components/
 import { formatWaDate, nightLabel } from '@/lib/dates';
 import { MIN_STUDENTS, nextSteps } from '@/lib/nextSteps';
 import { currentMoment, type NightMoment } from '@/lib/nightClock';
-import { publishNights, unavailableOn, type NightWithSlots } from '@/services/api';
+import { unavailableOn } from '@/lib/absences';
+import { publishNights, type NightWithSlots } from '@/services/api';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 import { useInvalidatingMutation, useStaff } from '@/services/queries';
 import { GenerateForm } from './GenerateForm';

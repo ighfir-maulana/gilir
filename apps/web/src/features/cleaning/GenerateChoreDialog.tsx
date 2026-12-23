@@ -8,7 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { Button, Dialog, Field, Notice, SelectField } from '@/components/ui';
 import { nextStart, toChoreHistory } from '@/lib/chores';
 import { addDays, formatShortDate, formatWaDate } from '@/lib/dates';
-import { unavailableBetween } from '@/services/api';
+import { unavailableBetween } from '@/lib/absences';
 import { saveChoreDrafts, type ChoreSettings } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';

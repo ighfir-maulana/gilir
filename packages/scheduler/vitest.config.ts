@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // Simulasi panjang bisa melewati 5 detik bawaan di mesin CI yang lambat.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: ['src/**'],

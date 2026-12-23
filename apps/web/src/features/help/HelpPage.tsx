@@ -1,8 +1,13 @@
 import { PageTitle } from '@/components/ui';
 import { useSignedIn } from '@/features/auth/AuthProvider';
 
-const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
+import type { StaffSection } from '@/services/api';
+import { SECTION_LABEL } from '@/lib/sections';
+
+/** Tanpa `only` = berlaku untuk semua sie. */
+const TOPICS: readonly { q: string; steps: readonly string[]; only?: StaffSection }[] = [
   {
+    only: 'security',
     q: 'Membuat jadwal untuk seminggu',
     steps: [
       'Buka Beranda, lalu tekan "Buat jadwal" dan "Buat jadwal" sekali lagi.',
@@ -11,6 +16,7 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
     ],
   },
   {
+    only: 'security',
     q: 'Mengumumkan jaga malam ini',
     steps: [
       'Buka Beranda, lalu tekan "Bagikan ke WhatsApp".',
@@ -18,6 +24,7 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
     ],
   },
   {
+    only: 'security',
     q: 'Ada yang berhalangan mendadak',
     steps: [
       'Di Beranda, tekan "Ganti santri", lalu "Ganti" di samping namanya.',
@@ -26,6 +33,7 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
     ],
   },
   {
+    only: 'security',
     q: 'Santri izin beberapa hari',
     steps: [
       'Buka Santri, lalu tekan namanya.',
@@ -34,6 +42,16 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
     ],
   },
   {
+    only: 'cleaning',
+    q: 'Santri izin beberapa hari',
+    steps: [
+      'Buka Santri, lalu tekan namanya.',
+      'Pilih Izin, Cuti, atau Sakit, isi tanggalnya, lalu tekan "Simpan".',
+      'Catatan ini juga berlaku untuk jadwal sie ketertiban dan keamanan.',
+    ],
+  },
+  {
+    only: 'security',
     q: 'Santri baru datang atau keluar',
     steps: [
       'Santri baru: buka Santri, tekan "Tambah santri", lalu tulis namanya.',
@@ -41,6 +59,7 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
     ],
   },
   {
+    only: 'security',
     q: 'Memperbaiki catatan jaga yang lalu (admin)',
     steps: [
       'Jaga sebelum aplikasi dipakai: buka Santri, tekan namanya, lalu "Catat jaga yang lalu".',
@@ -66,12 +85,12 @@ const TOPICS: readonly { q: string; steps: readonly string[] }[] = [
 ];
 
 export function HelpPage() {
-  const { session, isAdmin } = useSignedIn();
+  const { session, isAdmin, section } = useSignedIn();
   return (
     <div className="max-w-2xl">
       <PageTitle>Bantuan</PageTitle>
       <div className="border-t border-line">
-        {TOPICS.map((t) => (
+        {TOPICS.filter((t) => !t.only || t.only === section).map((t) => (
           <details key={t.q} className="border-b border-line">
             <summary className="min-h-14 content-center text-lg font-bold">{t.q}</summary>
             <ol className="list-decimal space-y-2 pb-5 pl-6">
@@ -100,7 +119,8 @@ export function HelpPage() {
         </dl>
       </section>
       <p className="mt-8 text-ink-soft">
-        Anda masuk sebagai {isAdmin ? 'admin' : 'operator'} dengan email {session.user.email}.
+        Anda masuk sebagai {isAdmin ? 'admin' : 'operator'} sie {SECTION_LABEL[section]} dengan
+        email {session.user.email}.
       </p>
     </div>
   );

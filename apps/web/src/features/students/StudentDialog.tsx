@@ -21,7 +21,10 @@ import type { PastDuty } from './pastDuties';
 
 const KIND_LABEL: Record<UnavailKind, string> = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit' };
 
-/** Yang paling sering dipakai (izin) di atas; ubah nama dan "sudah keluar" dilipat di bawah. */
+/**
+ * Yang paling sering dipakai (izin) di atas; ubah nama dan "sudah keluar" dilipat di bawah.
+ * Sie kebersihan hanya mencatat izin (ADR 0005).
+ */
 export function StudentDialog({
   student,
   periods,
@@ -41,7 +44,7 @@ export function StudentDialog({
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [recording, setRecording] = useState<{ duty: PastDuty | null } | null>(null);
-  const { isAdmin } = useSignedIn();
+  const { isAdmin, isSecurity } = useSignedIn();
   const mutate = useInvalidatingMutation(async (action: () => Promise<void>) => action());
 
   async function run(action: () => Promise<void>, done: string) {
@@ -133,15 +136,17 @@ export function StudentDialog({
       {isAlumni ? (
         <div>
           <p className="text-ink-soft">Sudah keluar, jadi tidak ikut dijadwalkan.</p>
-          <Button
-            className="mt-4 w-full"
-            disabled={mutate.isPending}
-            onClick={() =>
-              void run(() => reactivateStudent(student.id), `${student.nickname} aktif kembali.`)
-            }
-          >
-            Aktifkan kembali
-          </Button>
+          {isSecurity && (
+            <Button
+              className="mt-4 w-full"
+              disabled={mutate.isPending}
+              onClick={() =>
+                void run(() => reactivateStudent(student.id), `${student.nickname} aktif kembali.`)
+              }
+            >
+              Aktifkan kembali
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -189,7 +194,9 @@ export function StudentDialog({
 
           <form onSubmit={onAddPeriod}>
             <fieldset>
-              <legend className="font-bold">Catat tidak bisa jaga</legend>
+              <legend className="font-bold">
+                {isSecurity ? 'Catat tidak bisa jaga' : 'Catat berhalangan'}
+              </legend>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {Object.entries(KIND_LABEL).map(([value, label]) => (
                   <label
@@ -210,14 +217,14 @@ export function StudentDialog({
             </fieldset>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <Field
-                label="Mulai malam"
+                label="Mulai tanggal"
                 name="starts_on"
                 type="date"
                 defaultValue={today}
                 required
               />
               <Field
-                label="Sampai malam"
+                label="Sampai tanggal"
                 name="ends_on"
                 type="date"
                 hint="Kosongkan kalau belum tahu."
@@ -228,40 +235,44 @@ export function StudentDialog({
             </Button>
           </form>
 
-          <DutySection
-            duties={duties}
-            canEdit={isAdmin}
-            onAdd={() => setRecording({ duty: null })}
-            onEdit={(duty) => setRecording({ duty })}
-          />
+          {isSecurity && (
+            <>
+              <DutySection
+                duties={duties}
+                canEdit={isAdmin}
+                onAdd={() => setRecording({ duty: null })}
+                onEdit={(duty) => setRecording({ duty })}
+              />
 
-          <details className="mt-5 border-t border-line pt-2">
-            <summary className="min-h-11 content-center font-semibold">Ubah nama</summary>
-            <form onSubmit={onSaveProfile} className="space-y-3 pb-3">
-              <Field
-                label="Nama panggilan"
-                name="nickname"
-                defaultValue={student.nickname}
-                maxLength={40}
-                required
-                hint="Tampil di pengumuman WhatsApp."
-              />
-              <Field
-                label="Nama lengkap (boleh kosong)"
-                name="full_name"
-                defaultValue={student.full_name ?? ''}
-                maxLength={100}
-              />
-              <Button type="submit" variant="secondary" disabled={mutate.isPending}>
-                Simpan nama
-              </Button>
-            </form>
-          </details>
-          <div className="border-t border-line pt-3">
-            <Button variant="danger" onClick={() => setLeaving(true)}>
-              Sudah keluar dari pondok
-            </Button>
-          </div>
+              <details className="mt-5 border-t border-line pt-2">
+                <summary className="min-h-11 content-center font-semibold">Ubah nama</summary>
+                <form onSubmit={onSaveProfile} className="space-y-3 pb-3">
+                  <Field
+                    label="Nama panggilan"
+                    name="nickname"
+                    defaultValue={student.nickname}
+                    maxLength={40}
+                    required
+                    hint="Tampil di pengumuman WhatsApp."
+                  />
+                  <Field
+                    label="Nama lengkap (boleh kosong)"
+                    name="full_name"
+                    defaultValue={student.full_name ?? ''}
+                    maxLength={100}
+                  />
+                  <Button type="submit" variant="secondary" disabled={mutate.isPending}>
+                    Simpan nama
+                  </Button>
+                </form>
+              </details>
+              <div className="border-t border-line pt-3">
+                <Button variant="danger" onClick={() => setLeaving(true)}>
+                  Sudah keluar dari pondok
+                </Button>
+              </div>
+            </>
+          )}
         </>
       )}
     </Dialog>

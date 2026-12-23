@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Filter students by turn (upcoming, done, never) and by shift.
+- Staff sections: security and cleaning. Each section sees only its own schedules, staff, and change log; students and absences are shared.
+
+### Changed
+
+- The sign-in page, browser title, and invitation text use the app name, Gilir, because more than one section signs in there.
+
+### Fixed
+
+- Loaded data is cleared when a different account signs in on the same device.
 
 ## [0.1.0] - 2026-12-22
 

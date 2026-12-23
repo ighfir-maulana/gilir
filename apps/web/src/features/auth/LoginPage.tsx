@@ -33,7 +33,7 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
       <div aria-hidden className="sarung mb-8 h-24 rounded-2xl" />
-      <h1 className="text-3xl font-extrabold tracking-tight">Jaga Malam</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">Gilir</h1>
       <p className="mt-1 text-ink-soft">{env.VITE_ORG_NAME}. Khusus pengurus.</p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-4">

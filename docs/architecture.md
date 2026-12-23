@@ -43,12 +43,17 @@ Publishing re-checks every hard rule in the database, in one transaction with a 
 
 ## Roles
 
-| | Not signed in | Operator | Admin |
-|---|---|---|---|
-| Read schedules and students | No | Yes | Yes |
-| Create and publish schedules, record absences | No | Yes | Yes |
-| Edit the announcement text, correct past nights, manage staff | No | No | Yes |
-| Read the audit log | No | No | Yes |
+Every account has a role and a section. See [ADR 0005](adr/0005-separate-sections-in-one-database.md).
+
+| | Security operator | Security admin | Cleaning operator | Cleaning admin |
+|---|---|---|---|---|
+| Read students, record absences | Yes | Yes | Yes | Yes |
+| Add, rename, or remove students | Yes | Yes | No | No |
+| Read, create, and publish night duty | Yes | Yes | No | No |
+| Edit the announcement text, correct past nights | No | Yes | No | No |
+| Manage staff, read the audit log | No | Own section | No | Own section |
+
+People who are not signed in, or who are not active staff, can read nothing.
 
 ## Data protection
 

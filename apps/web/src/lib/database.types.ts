@@ -173,6 +173,7 @@ export interface Database {
           p_email: string;
           p_full_name: string;
           p_role: Database['public']['Enums']['staff_role'];
+          p_section?: Database['public']['Enums']['staff_section'] | null;
         };
         Returns: string;
       };
@@ -198,6 +199,7 @@ export interface Database {
           user_id: string;
           full_name: string;
           role: Database['public']['Enums']['staff_role'];
+          section: Database['public']['Enums']['staff_section'];
           is_active: boolean;
           email: string;
           last_sign_in_at: string | null;
@@ -207,6 +209,14 @@ export interface Database {
         Args: Record<string, never>;
         Returns: Database['public']['Enums']['staff_role'] | null;
       };
+      current_staff_section: {
+        Args: Record<string, never>;
+        Returns: Database['public']['Enums']['staff_section'] | null;
+      };
+      manageable_sections: {
+        Args: Record<string, never>;
+        Returns: Database['public']['Enums']['staff_section'][];
+      };
       today_wib: { Args: Record<string, never>; Returns: string };
     };
     Enums: {
@@ -214,6 +224,7 @@ export interface Database {
       unavail_kind: 'izin' | 'cuti' | 'sakit';
       schedule_status: 'draft' | 'published';
       staff_role: 'admin' | 'operator';
+      staff_section: 'security' | 'cleaning';
     };
     CompositeTypes: Record<string, never>;
   };

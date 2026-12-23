@@ -63,6 +63,7 @@ Open <http://localhost:5173> and sign in with a local test account:
 |---|---|---|
 | Admin | `admin@gilir.test` | `AdminLokal123` |
 | Operator | `operator@gilir.test` | `OperatorLokal123` |
+| Cleaning admin | `kebersihan@gilir.test` | `AdminLokal123` |
 
 These accounts come from `supabase/seed.sql`. **Never run the seed on a deployed database.**
 

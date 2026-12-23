@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { Button, Loading } from '@/components/ui';
 import { signOut, useAuth } from '@/features/auth/AuthProvider';
 import { ActivationPage } from '@/features/auth/ActivationPage';
+import { CleaningHomePage } from '@/features/cleaning/CleaningHomePage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { HistoryPage } from '@/features/history/HistoryPage';
 import { SchedulePage } from '@/features/schedule/SchedulePage';
@@ -48,10 +49,16 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<SchedulePage />} />
+          {auth.section === 'security' ? (
+            <>
+              <Route index element={<SchedulePage />} />
+              <Route path="riwayat" element={<HistoryPage />} />
+              <Route path="pengumuman" element={<TemplatePage />} />
+            </>
+          ) : (
+            <Route index element={<CleaningHomePage />} />
+          )}
           <Route path="santri" element={<StudentsPage />} />
-          <Route path="riwayat" element={<HistoryPage />} />
-          <Route path="pengumuman" element={<TemplatePage />} />
           {auth.role === 'admin' && <Route path="pengurus" element={<StaffPage />} />}
           <Route path="bantuan" element={<HelpPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

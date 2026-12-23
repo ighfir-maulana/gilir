@@ -2,6 +2,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { SHIFTS } from '@gilir/scheduler';
+import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
 import { addDays, formatShortDate, todayWib } from '@/lib/dates';
 import { unavailableOn, type Student } from '@/services/api';
@@ -33,20 +34,26 @@ const TURNS: { value: DutyFilter['turn']; label: string }[] = [
   { value: 'never', label: 'Belum pernah jaga' },
 ];
 
+/** Keterangan jaga malam dan tombol ubah santri hanya untuk sie ketertiban (ADR 0005). */
 export function StudentsPage() {
+  const { isSecurity } = useSignedIn();
   const students = useStudents();
-  const stats = useStats();
+  const stats = useStats(isSecurity);
   const periods = useUnavailabilities();
   const [filter, setFilter] = useState<Filter>('active');
   const [query, setQuery] = useState('');
   const [duty, setDuty] = useState<DutyFilter>(NO_FILTER);
   const [editing, setEditing] = useState<Student | null>(null);
   const [params, setParams] = useSearchParams();
-  const adding = params.has('tambah');
+  const adding = isSecurity && params.has('tambah');
   const today = todayWib();
   // Rentang yang sama dengan Beranda, sehingga datanya dipakai bersama.
-  const nights = useNights(addDays(today, -HISTORY_DAYS), addDays(today, UPCOMING_DAYS));
-  const manual = useManualDuties();
+  const nights = useNights(
+    addDays(today, -HISTORY_DAYS),
+    addDays(today, UPCOMING_DAYS),
+    isSecurity,
+  );
+  const manual = useManualDuties(isSecurity);
 
   const rows = useMemo(() => {
     const away = unavailableOn(periods.data ?? [], today);
@@ -100,9 +107,11 @@ export function StudentsPage() {
     <>
       <PageTitle
         action={
-          <Button onClick={() => setParams({ tambah: '1' })}>
-            <Plus className="size-4" aria-hidden /> Tambah santri
-          </Button>
+          isSecurity && (
+            <Button onClick={() => setParams({ tambah: '1' })}>
+              <Plus className="size-4" aria-hidden /> Tambah santri
+            </Button>
+          )
         }
       >
         Santri
@@ -121,7 +130,8 @@ export function StudentsPage() {
             onClick={() => setFilter(f.value)}
             className={`-mb-px min-h-11 border-b-2 ${filter === f.value ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}
           >
-            {f.label} <span className="font-normal tabular-nums">{counts[f.value]}</span>
+            {f.value === 'away' && !isSecurity ? 'Berhalangan' : f.label}{' '}
+            <span className="font-normal tabular-nums">{counts[f.value]}</span>
           </button>
         ))}
       </div>
@@ -135,33 +145,35 @@ export function StudentsPage() {
         className="mt-4 block min-h-11 w-full rounded-lg border border-control bg-paper px-3 text-base"
       />
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <SelectField
-          label="Giliran"
-          value={duty.turn}
-          onChange={(e) => setDuty({ ...duty, turn: e.target.value as DutyFilter['turn'] })}
-        >
-          {TURNS.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Shift"
-          value={duty.shift}
-          onChange={(e) =>
-            setDuty({ ...duty, shift: SHIFTS.find((s) => String(s) === e.target.value) ?? 'all' })
-          }
-        >
-          <option value="all">Semua</option>
-          {SHIFTS.map((s) => (
-            <option key={s} value={s}>
-              Shift {s}
-            </option>
-          ))}
-        </SelectField>
-      </div>
+      {isSecurity && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <SelectField
+            label="Giliran"
+            value={duty.turn}
+            onChange={(e) => setDuty({ ...duty, turn: e.target.value as DutyFilter['turn'] })}
+          >
+            {TURNS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Shift"
+            value={duty.shift}
+            onChange={(e) =>
+              setDuty({ ...duty, shift: SHIFTS.find((s) => String(s) === e.target.value) ?? 'all' })
+            }
+          >
+            <option value="all">Semua</option>
+            {SHIFTS.map((s) => (
+              <option key={s} value={s}>
+                Shift {s}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
 
       {/* Wadahnya selalu ada supaya pembaca layar mengumumkan perubahan jumlah. */}
       <div className={`flex items-center justify-between gap-3 ${narrowed ? 'mt-2' : ''}`}>
@@ -182,10 +194,12 @@ export function StudentsPage() {
             : name
               ? `Tidak ada santri bernama "${query.trim()}".`
               : filter === 'away'
-                ? 'Semua santri bisa jaga malam ini.'
+                ? 'Tidak ada yang berhalangan hari ini.'
                 : filter === 'alumni'
                   ? 'Belum ada santri yang keluar.'
-                  : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
+                  : !isSecurity
+                    ? 'Belum ada santri. Daftarnya diisi sie ketertiban dan keamanan.'
+                    : 'Belum ada santri. Tekan "Tambah santri" untuk memasukkan daftar nama.'}
         </p>
       ) : (
         <ul className="mt-2 lg:columns-2 lg:gap-x-10">
@@ -199,7 +213,7 @@ export function StudentsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{r.student.nickname}</span>
                   <span className="block text-sm text-ink-soft">
-                    {r.away
+                    {r.away || !isSecurity
                       ? r.away
                       : r.lastDate
                         ? turnOf(r, today) === 'upcoming'

@@ -11,18 +11,29 @@ import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { signOut, useSignedIn } from '@/features/auth/AuthProvider';
 import { env } from '@/lib/env';
+import type { StaffSection } from '@/services/api';
 
-const baseLinks = [
-  { to: '/', label: 'Beranda', icon: House },
-  { to: '/santri', label: 'Santri', icon: Users },
-  { to: '/riwayat', label: 'Riwayat', icon: History },
-  { to: '/pengumuman', label: 'Teks WA', icon: MessageSquareText },
-] as const;
-const adminLinks = [...baseLinks, { to: '/pengurus', label: 'Pengurus', icon: KeyRound }] as const;
+const HOME = { to: '/', label: 'Beranda', icon: House };
+const STUDENTS = { to: '/santri', label: 'Santri', icon: Users };
+const STAFF = { to: '/pengurus', label: 'Pengurus', icon: KeyRound };
+
+const SECTION: Record<StaffSection, { title: string; links: readonly (typeof HOME)[] }> = {
+  security: {
+    title: 'Jaga Malam',
+    links: [
+      HOME,
+      STUDENTS,
+      { to: '/riwayat', label: 'Riwayat', icon: History },
+      { to: '/pengumuman', label: 'Teks WA', icon: MessageSquareText },
+    ],
+  },
+  cleaning: { title: 'Piket Kebersihan', links: [HOME, STUDENTS] },
+};
 
 export function AppShell() {
-  const { role, isAdmin } = useSignedIn();
-  const links = isAdmin ? adminLinks : baseLinks;
+  const { role, isAdmin, section } = useSignedIn();
+  const { title } = SECTION[section];
+  const links = isAdmin ? [...SECTION[section].links, STAFF] : SECTION[section].links;
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
@@ -51,7 +62,7 @@ export function AppShell() {
       <header className="on-dark bg-botol text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-2 sm:py-3">
           <p className="mr-auto leading-tight">
-            <span className="block font-extrabold tracking-tight">Jaga Malam</span>
+            <span className="block font-extrabold tracking-tight">{title}</span>
             <span className="block text-xs text-white/75">{env.VITE_ORG_NAME}</span>
           </p>
           <nav aria-label="Menu utama" className="hidden gap-1 sm:flex">

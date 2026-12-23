@@ -7,7 +7,8 @@ import { useSignedIn } from '@/features/auth/AuthProvider';
 import { Button, Loading, Notice, PageTitle, SelectField } from '@/components/ui';
 import { toChoreHistory } from '@/lib/chores';
 import { addDays, formatShortDate, todayWib } from '@/lib/dates';
-import { unavailableOn, type Student } from '@/services/api';
+import { unavailableOn } from '@/lib/absences';
+import type { Student } from '@/services/api';
 import {
   useChorePlaces,
   useChoreRounds,

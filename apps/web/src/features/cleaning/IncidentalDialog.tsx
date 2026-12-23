@@ -6,7 +6,7 @@ import { Button, Dialog, Field, Notice } from '@/components/ui';
 import { CHORE_WORDS, toChoreHistory } from '@/lib/chores';
 import { addDays, formatWaDate } from '@/lib/dates';
 import { matchNames } from '@/lib/names';
-import { unavailableBetween } from '@/services/api';
+import { unavailableBetween } from '@/lib/absences';
 import { recordPastChore, saveChoreDrafts } from '@/services/chores';
 import { useInvalidatingMutation } from '@/services/queries';
 import type { ChoreData } from './useChoreData';

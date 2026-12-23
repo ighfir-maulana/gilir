@@ -5,9 +5,9 @@ import { NightBand } from '@/components/NightBand';
 import { useToast } from '@/components/Toast';
 import { Button, ConfirmDialog, Notice } from '@/components/ui';
 import type { NightMoment } from '@/lib/nightClock';
+import { unavailableOn } from '@/lib/absences';
 import {
   deleteDraft,
-  unavailableOn,
   unpublishNight,
   type NightWithSlots,
   type Unavailability,

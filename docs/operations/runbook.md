@@ -20,8 +20,10 @@
    insert into public.staff (user_id, full_name, role, section)
    select id, 'Nama Admin', 'admin', 'security' from auth.users where email = 'email@admin';
    ```
-   Pengurus berikutnya ditambahkan dari menu **Pengurus** di aplikasi.
-6. Isi teks pengumuman dari aplikasi: menu **Teks WA → Tulis teks**.
+   Pengurus berikutnya ditambahkan dari menu **Pengurus** di aplikasi, termasuk admin pertama sie kebersihan: **Tambah pengurus**, lalu pilih sienya.
+6. Isi data awal dari aplikasi:
+   - Sie ketertiban & keamanan: daftar santri di menu **Santri**, teks pengumuman di menu **Teks WA**.
+   - Sie kebersihan: tempat, area, waktu, dan teks pengumuman di menu **Atur**. Piket yang sudah berjalan dicatat di **Riwayat → Catat yang lalu**, supaya giliran pertama tidak mulai dari nol.
 7. Cloudflare Pages: hubungkan repo. Build command `pnpm --filter @gilir/web build`, output `apps/web/dist`. Isi env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (publishable/anon key saja, **jangan** service role), serta `VITE_ORG_NAME` untuk nama lembaga.
 8. Perbarui `connect-src` di `apps/web/public/_headers` ke URL proyek Supabase bila perlu.
 
@@ -85,3 +87,20 @@ Region proyek Supabase tidak bisa diubah; buat proyek baru lalu salin.
 ## 5. Permintaan subjek data (PRV-5)
 
 Koreksi nama: ubah di menu Santri. Penghapusan: tandai alumni. Data dianonimkan otomatis 12 bulan kemudian; untuk penghapusan segera, admin menjalankan `update students set nickname = 'Alumni-…', full_name = null where id = …`. Semua perubahan tercatat di audit log.
+
+## 6. Memperbarui aplikasi
+
+Baca [CHANGELOG](../../CHANGELOG.md) dulu, lalu kerjakan berurutan saat pengurus tidak sedang memakai aplikasi.
+
+1. **Cadangkan** data, dan pastikan berkasnya bisa dibuka (bagian 3, langkah 1).
+2. Ambil versi terbaru, lalu periksa di komputer sendiri: `pnpm install`, `pnpm check`, dan `supabase test db`.
+3. Perbarui database. Lihat dulu daftar migrasi yang akan dijalankan:
+   ```powershell
+   supabase db push --dry-run
+   supabase db push
+   ```
+4. Kalau isi `supabase/functions/` berubah: `supabase functions deploy pengurus`.
+5. **Segera** setelah itu, terbitkan web. Versi web lama bisa menolak menyimpan bila fungsi databasenya sudah berganti. Dengan Cloudflare Pages yang terhubung ke repo, penerbitan berjalan otomatis saat `main` berubah, jadi kerjakan langkah 3 sebelum menggabungkan perubahan ke `main`.
+6. Buka aplikasinya, masuk, dan pastikan Beranda tampil. Pengurus cukup memuat ulang halaman.
+
+Migrasi tidak bisa dibatalkan dengan perintah. Kalau hasilnya salah, pulihkan backup ke proyek kosong (bagian 3).

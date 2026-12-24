@@ -5,6 +5,18 @@ body:
   - type: markdown
     attributes:
       value: Remove real names and schedules from text and screenshots before posting.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - Night duty
+        - Cleaning duty
+        - Students and absences
+        - Staff and sign-in
+        - Setup, backup, or updates
+        - Something else
+    validations: { required: true }
   - type: textarea
     id: steps
     attributes:

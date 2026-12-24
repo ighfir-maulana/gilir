@@ -1,11 +1,14 @@
-name: Feature request
-description: Suggest an improvement
+name: Feature request or question
+description: Suggest an improvement, or ask how something works
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Indonesian. Leave out real names, schedules, and deployment addresses.
   - type: textarea
     id: problem
     attributes:
-      label: The problem
+      label: The problem or question
       description: Who runs into it, and when?
     validations: { required: true }
   - type: textarea

@@ -31,7 +31,7 @@ select 'Santri ' || lpad(n::text, 2, '0') from generate_series(1, 38) n;
 insert into public.wa_template (body) values (
 $tpl$السلام عليكم ورحمة الله وبركاته
 
-*PIKET JAGA MALAM DAN PIKET JAGA PARKIR*
+*PIKET JAGA MALAM*
 
 *{{hari_tanggal}}*
 "Contoh kutipan untuk pengembangan lokal."

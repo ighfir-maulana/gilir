@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Setup and daily use
+    url: https://github.com/ighfir-maulana/gilir/blob/main/SUPPORT.md
+    about: Where to find the guides, in Indonesian and English.
   - name: Security problem
     url: https://github.com/ighfir-maulana/gilir/security/advisories/new
     about: Report it privately. Please do not open a public issue.

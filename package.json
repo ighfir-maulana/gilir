@@ -1,13 +1,15 @@
 {
   "name": "gilir",
+  "version": "0.2.0",
   "private": true,
-  "description": "Fair night-duty rosters for Islamic boarding schools",
+  "description": "Fair duty rosters for Islamic boarding schools",
   "license": "MIT",
   "author": "Ighfir Maulana",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ighfir-maulana/gilir.git"
   },
+  "bugs": "https://github.com/ighfir-maulana/gilir/issues",
   "packageManager": "pnpm@12.14.0",
   "engines": {
     "node": ">=22"

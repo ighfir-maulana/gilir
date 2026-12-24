@@ -1,6 +1,6 @@
 # Alur Kerja Admin dan Audit UI/UX
 
-Diperiksa 22 Desember 2026 di database lokal dengan data uji. Pengguna utama: admin pondok yang bukan orang IT, sering memakai ponsel.
+Diperiksa 22 Desember 2026 di database lokal dengan data uji. Layar sie kebersihan dan tombol diperiksa lagi 23 Desember 2026. Pengguna utama: admin pondok yang bukan orang IT, sering memakai ponsel.
 
 ## 1. Alur kerja
 
@@ -36,6 +36,8 @@ Status jadwal hanya dua: **rancangan** (belum berlaku) dan **sah** (berlaku dan 
 | 13 | Warna biru-abu bergradasi terasa generik | Sedang | Hijau botol dengan satu aksen kunyit, lihat bagian 3a |
 | 14 | Nama tombol "Lihat" di layar masuk berbeda bagi pembaca layar | Rendah | Disamakan |
 | 15 | Di ponsel, garis penanda waktu melintasi nama santri sehingga tampak dicoret | Sedang | Bilah tipis di tepi bawah shift |
+| 16 | Pilihan aktif hampir hitam, sebagian tombol simpan putih, sebagian tombol hapus hijau | Sedang | Satu aturan warna untuk semua layar, lihat bagian 3a |
+| 17 | Penunjuk tetikus tidak berubah di atas tombol | Rendah | Semua yang bisa diklik memakai penunjuk tangan |
 
 ## 3. Hasil pengukuran
 
@@ -61,6 +63,8 @@ Satu warna, hijau botol, dan satu aksen, kuning kunyit. Aksen hanya dipakai untu
 | Garis menu aktif, benang motif layar masuk | `#f6b93b` | 6,7:1 di atas hijau botol |
 
 Batas minimal WCAG AA: 4,5:1 untuk teks, 3:1 untuk garis kontrol. Garis kotak isian: 4,0:1.
+
+Tombol: hijau untuk tindakan utama, menyimpan, dan pilihan yang aktif; putih bergaris untuk tindakan lain; merah untuk menghapus.
 
 ## 4. Posisi terhadap standar
 

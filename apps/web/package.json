@@ -12,7 +12,7 @@
     "gen:types": "supabase gen types typescript --local > src/lib/database.types.ts"
   },
   "dependencies": {
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
     "@gilir/scheduler": "workspace:*",
     "@supabase/supabase-js": "^2.120.1",
